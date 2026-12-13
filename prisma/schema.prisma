@@ -1,0 +1,486 @@
+// Esquema de base de datos de AMERICANS FINEX.
+//
+// Convenciones:
+// - Identificadores internos: UUID.
+// - Códigos públicos (reserva/venta): texto único, aleatorio y no correlativo.
+// - Dinero: NUMERIC(12,2) (moneda BOB).
+// - Teléfonos: texto (nunca enteros).
+// - Fechas y horas: TIMESTAMPTZ en UTC; horarios de atención en texto "HH:MM"
+//   (zona horaria America/La_Paz).
+// - Borrado lógico: productos, vendedores y sucursales solo se desactivan.
+// - Claves foráneas históricas: ON DELETE RESTRICT.
+// - Cascade únicamente para datos dependientes no históricos (sesiones,
+//   imágenes de producto, líneas de reserva/venta y lecturas de notificación).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enumeraciones
+// ---------------------------------------------------------------------------
+
+enum RolUsuario {
+  ADMIN
+  VENDEDOR
+}
+
+enum EstadoUsuario {
+  ACTIVO
+  DESACTIVADO
+}
+
+enum TipoPrecio {
+  MENOR
+  MAYOR
+}
+
+enum EstadoReserva {
+  PENDIENTE
+  LISTA_ENTREGA
+  COMPLETADA
+  CANCELADA
+}
+
+enum OrigenVenta {
+  RESERVA
+  MOSTRADOR
+}
+
+enum MetodoPago {
+  EFECTIVO
+  QR
+  OTRO
+}
+
+enum TipoMovimientoInventario {
+  ENTRADA
+  AJUSTE
+  RESERVA
+  LIBERACION_RESERVA
+  VENTA
+}
+
+enum TipoNotificacion {
+  STOCK_BAJO
+  STOCK_AGOTADO
+  RESERVA_NUEVA
+}
+
+enum PrioridadNotificacion {
+  ALTA
+  MEDIA
+  BAJA
+}
+
+// ---------------------------------------------------------------------------
+// Sucursales y horarios
+// ---------------------------------------------------------------------------
+
+model Sucursal {
+  id          String   @id @default(uuid()) @db.Uuid
+  nombre      String
+  slug        String   @unique
+  direccion   String
+  ciudad      String
+  telefono    String
+  whatsapp    String
+  mapsUrl     String?
+  latitud     Decimal? @db.Decimal(9, 6)
+  longitud    Decimal? @db.Decimal(9, 6)
+  zonaHoraria String   @default("America/La_Paz")
+  activo      Boolean  @default(true)
+  creadaEn    DateTime @default(now())
+  actualizadaEn DateTime @updatedAt
+
+  horarios       HorarioSucursal[]
+  inventarios    Inventario[]
+  usuarios       Usuario[]
+  invitaciones   InvitacionUsuario[]
+  reservas       Reserva[]
+  ventas         Venta[]
+  movimientos    MovimientoInventario[]
+  actividades    ActividadUsuario[]
+  notificaciones Notificacion[]
+}
+
+model HorarioSucursal {
+  id           String   @id @default(uuid()) @db.Uuid
+  sucursalId   String   @db.Uuid
+  diaSemana    Int // 1 = Lunes ... 7 = Domingo
+  horaApertura String   @db.VarChar(5) // "HH:MM"
+  horaCierre   String   @db.VarChar(5) // "HH:MM"
+  cerrado      Boolean  @default(false)
+  creadaEn     DateTime @default(now())
+
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Cascade)
+
+  @@unique([sucursalId, diaSemana])
+  @@index([sucursalId])
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios, sesiones e invitaciones
+// ---------------------------------------------------------------------------
+
+model Usuario {
+  id             String        @id @default(uuid()) @db.Uuid
+  nombre         String
+  email          String        @unique
+  passwordHash   String
+  telefono       String?
+  rol            RolUsuario
+  estado         EstadoUsuario @default(ACTIVO)
+  sucursalId     String?       @db.Uuid
+  ultimoAccesoEn DateTime?
+  creadaEn       DateTime      @default(now())
+  actualizadaEn  DateTime      @updatedAt
+
+  sucursal       Sucursal?          @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  sesiones       Sesion[]
+  invitaciones   InvitacionUsuario[] @relation("InvitacionesCreadas")
+  reservas       Reserva[]
+  ventas         Venta[]
+  movimientos    MovimientoInventario[]
+  historiales    HistorialProducto[]
+  actividades    ActividadUsuario[]
+  notificaciones Notificacion[]         @relation("NotificacionesUsuario")
+  lecturas       NotificacionLectura[]  @relation("LecturasNotificacion")
+
+  @@index([sucursalId])
+  @@index([rol, estado])
+}
+
+model Sesion {
+  id          String   @id @default(uuid()) @db.Uuid
+  usuarioId   String   @db.Uuid
+  tokenHash   String   @unique
+  expiraEn    DateTime
+  navegador   String?
+  ip          String?
+  creadaEn    DateTime @default(now())
+  ultimoUsoEn DateTime?
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+}
+
+model InvitacionUsuario {
+  id            String       @id @default(uuid()) @db.Uuid
+  email         String
+  rol           RolUsuario
+  sucursalId    String?      @db.Uuid
+  tokenHash     String       @unique
+  invitadoPorId String       @db.Uuid
+  expiraEn      DateTime
+  usadaEn       DateTime?
+  creadaEn      DateTime     @default(now())
+
+  sucursal    Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  invitadoPor Usuario   @relation("InvitacionesCreadas", fields: [invitadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([email])
+  @@index([sucursalId])
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo
+// ---------------------------------------------------------------------------
+
+model Categoria {
+  id                String   @id @default(uuid()) @db.Uuid
+  nombre            String   @unique
+  slug              String   @unique
+  descripcion       String?
+  imagenUrl         String?
+  cloudinaryPublicId String?
+  imagenAlt         String?
+  orden             Int      @default(0)
+  activo            Boolean  @default(true)
+  creadaEn          DateTime @default(now())
+  actualizadaEn     DateTime @updatedAt
+
+  productos Producto[]
+
+  @@index([activo, orden])
+}
+
+model Producto {
+  id                  String    @id @default(uuid()) @db.Uuid
+  categoriaId         String    @db.Uuid
+  nombre              String
+  slug                String    @unique
+  sku                 String?   @unique
+  descripcion         String?
+  unidadMedida        String    @default("UNIDAD")
+  precioMenor         Decimal   @db.Decimal(12, 2)
+  precioMayor         Decimal   @db.Decimal(12, 2)
+  cantidadMinimaMayor Int       @default(1)
+  activo              Boolean   @default(true)
+  eliminadoEn         DateTime?
+  creadaEn            DateTime  @default(now())
+  actualizadaEn       DateTime  @updatedAt
+
+  categoria    Categoria             @relation(fields: [categoriaId], references: [id], onDelete: Restrict)
+  imagenes     ProductoImagen[]
+  inventarios  Inventario[]
+  reservaItems ReservaItem[]
+  ventaItems   VentaItem[]
+  movimientos  MovimientoInventario[]
+  historiales  HistorialProducto[]
+  notificaciones Notificacion[]
+
+  @@index([categoriaId, activo])
+  @@index([activo])
+}
+
+model ProductoImagen {
+  id                String   @id @default(uuid()) @db.Uuid
+  productoId        String   @db.Uuid
+  cloudinaryPublicId String  @unique
+  secureUrl         String
+  ancho             Int?
+  alto              Int?
+  formato           String?
+  textoAlternativo  String?
+  orden             Int      @default(0)
+  esPrincipal       Boolean  @default(false)
+  creadaEn          DateTime @default(now())
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@index([productoId])
+}
+
+// ---------------------------------------------------------------------------
+// Inventario
+// ---------------------------------------------------------------------------
+
+model Inventario {
+  id             String   @id @default(uuid()) @db.Uuid
+  productoId     String   @db.Uuid
+  sucursalId     String   @db.Uuid
+  stockActual    Int      @default(0)
+  stockReservado Int      @default(0)
+  stockMinimo    Int      @default(0)
+  actualizadoEn  DateTime @updatedAt
+  creadaEn       DateTime @default(now())
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+
+  @@unique([productoId, sucursalId])
+  @@index([sucursalId])
+}
+
+// ---------------------------------------------------------------------------
+// Reservas
+// ---------------------------------------------------------------------------
+
+model Reserva {
+  id                String        @id @default(uuid()) @db.Uuid
+  codigo            String        @unique
+  sucursalId        String        @db.Uuid
+  vendedorId        String?       @db.Uuid
+  clienteNombre     String
+  clienteTelefono   String
+  estado            EstadoReserva @default(PENDIENTE)
+  total             Decimal       @db.Decimal(12, 2)
+  moneda            String        @default("BOB")
+  notas             String?
+  motivoCancelacion String?
+  listaEn           DateTime?
+  completadaEn      DateTime?
+  canceladaEn       DateTime?
+  creadaEn          DateTime      @default(now())
+  actualizadaEn     DateTime      @updatedAt
+
+  sucursal    Sucursal             @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+  vendedor    Usuario?             @relation(fields: [vendedorId], references: [id], onDelete: SetNull)
+  items       ReservaItem[]
+  venta       Venta?
+  movimientos MovimientoInventario[]
+  notificaciones Notificacion[]
+
+  @@index([sucursalId, estado, creadaEn])
+  @@index([vendedorId])
+}
+
+model ReservaItem {
+  id                  String     @id @default(uuid()) @db.Uuid
+  reservaId           String     @db.Uuid
+  productoId          String     @db.Uuid
+  productoNombre      String
+  sku                 String?
+  cantidad            Int
+  tipoPrecio          TipoPrecio
+  precioUnitario      Decimal    @db.Decimal(12, 2)
+  cantidadMinimaMayor Int        @default(1)
+  subtotal            Decimal    @db.Decimal(12, 2)
+
+  reserva  Reserva  @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+
+  @@index([reservaId])
+  @@index([productoId])
+}
+
+// ---------------------------------------------------------------------------
+// Ventas
+// ---------------------------------------------------------------------------
+
+model Venta {
+  id                  String      @id @default(uuid()) @db.Uuid
+  codigo              String      @unique
+  sucursalId          String      @db.Uuid
+  vendedorId          String      @db.Uuid
+  reservaId           String?     @unique @db.Uuid
+  origen              OrigenVenta
+  clienteNombre       String?
+  clienteTelefono     String?
+  metodoPago          MetodoPago
+  total               Decimal     @db.Decimal(12, 2)
+  moneda              String      @default("BOB")
+  pagadoYEntregadoEn  DateTime    @default(now())
+  creadaEn            DateTime    @default(now())
+
+  sucursal    Sucursal             @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+  vendedor    Usuario              @relation(fields: [vendedorId], references: [id], onDelete: Restrict)
+  reserva     Reserva?             @relation(fields: [reservaId], references: [id], onDelete: Restrict)
+  items       VentaItem[]
+  movimientos MovimientoInventario[]
+
+  @@index([sucursalId, vendedorId, creadaEn])
+  @@index([reservaId])
+  @@index([creadaEn])
+}
+
+model VentaItem {
+  id             String     @id @default(uuid()) @db.Uuid
+  ventaId        String     @db.Uuid
+  productoId     String     @db.Uuid
+  productoNombre String
+  sku            String?
+  cantidad       Int
+  tipoPrecio     TipoPrecio
+  precioUnitario Decimal    @db.Decimal(12, 2)
+  subtotal       Decimal    @db.Decimal(12, 2)
+
+  venta    Venta    @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+
+  @@index([ventaId])
+  @@index([productoId])
+}
+
+// ---------------------------------------------------------------------------
+// Movimientos e historiales
+// ---------------------------------------------------------------------------
+
+model MovimientoInventario {
+  id                    String                    @id @default(uuid()) @db.Uuid
+  productoId            String                    @db.Uuid
+  sucursalId            String                    @db.Uuid
+  usuarioId             String?                   @db.Uuid
+  reservaId             String?                   @db.Uuid
+  ventaId               String?                   @db.Uuid
+  tipo                  TipoMovimientoInventario
+  deltaStock            Int
+  deltaReservado        Int
+  stockAnterior         Int
+  stockPosterior        Int
+  reservadoAnterior     Int
+  reservadoPosterior    Int
+  motivo                String?
+  creadaEn              DateTime                  @default(now())
+
+  producto Producto  @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  sucursal Sucursal  @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+  usuario  Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  reserva  Reserva?  @relation(fields: [reservaId], references: [id], onDelete: SetNull)
+  venta    Venta?    @relation(fields: [ventaId], references: [id], onDelete: SetNull)
+
+  @@index([productoId, sucursalId, creadaEn])
+  @@index([sucursalId, creadaEn])
+}
+
+model HistorialProducto {
+  id        String   @id @default(uuid()) @db.Uuid
+  productoId String  @db.Uuid
+  usuarioId String?  @db.Uuid
+  accion    String
+  antes     Json?
+  despues   Json?
+  creadaEn  DateTime @default(now())
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([productoId, creadaEn])
+}
+
+model ActividadUsuario {
+  id          String   @id @default(uuid()) @db.Uuid
+  usuarioId   String?  @db.Uuid
+  sucursalId  String?  @db.Uuid
+  accion      String
+  entidadTipo String?
+  entidadId   String?
+  detalle     Json?
+  creadaEn    DateTime @default(now())
+
+  usuario  Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  sucursal Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, creadaEn])
+  @@index([sucursalId, creadaEn])
+}
+
+// ---------------------------------------------------------------------------
+// Notificaciones
+// ---------------------------------------------------------------------------
+
+model Notificacion {
+  id             String                 @id @default(uuid()) @db.Uuid
+  tipo           TipoNotificacion
+  prioridad      PrioridadNotificacion   @default(MEDIA)
+  titulo         String
+  mensaje        String
+  rolDestino     RolUsuario?
+  usuarioDestinoId String?               @db.Uuid
+  sucursalId     String?                 @db.Uuid
+  productoId     String?                 @db.Uuid
+  reservaId      String?                 @db.Uuid
+  urlDestino     String?
+  resueltaEn     DateTime?
+  creadaEn       DateTime                @default(now())
+
+  sucursal Sucursal?          @relation(fields: [sucursalId], references: [id], onDelete: SetNull)
+  producto Producto?          @relation(fields: [productoId], references: [id], onDelete: SetNull)
+  reserva  Reserva?           @relation(fields: [reservaId], references: [id], onDelete: SetNull)
+  usuarioDestino Usuario?     @relation("NotificacionesUsuario", fields: [usuarioDestinoId], references: [id], onDelete: SetNull)
+  lecturas NotificacionLectura[]
+
+  @@index([rolDestino, sucursalId, creadaEn])
+  @@index([usuarioDestinoId])
+  @@index([resueltaEn])
+}
+
+model NotificacionLectura {
+  notificacionId String   @db.Uuid
+  usuarioId      String   @db.Uuid
+  leidaEn        DateTime @default(now())
+
+  notificacion Notificacion @relation(fields: [notificacionId], references: [id], onDelete: Cascade)
+  usuario      Usuario      @relation("LecturasNotificacion", fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([notificacionId, usuarioId])
+  @@index([usuarioId])
+}

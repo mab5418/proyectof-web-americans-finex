@@ -1,0 +1,37 @@
+/* Impresión del comprobante: oculta controles y conserva los colores.
+   El layout del panel añade print:hidden a su sidebar y cabecera. */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .no-imprimir {
+    display: none !important;
+  }
+
+  .comprobante {
+    border-radius: 0 !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: none !important;
+  }
+
+  .comprobante thead {
+    display: table-header-group;
+  }
+
+  .comprobante tr {
+    break-inside: avoid;
+  }
+
+  .comprobante header,
+  .comprobante footer {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

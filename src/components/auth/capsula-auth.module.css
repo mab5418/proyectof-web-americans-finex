@@ -1,0 +1,99 @@
+/* Cápsula de autenticación: panel de marca + formularios animados.
+   La transición usa translateX, scale y opacity durante 700 ms. */
+
+.contenedor {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 2rem 1rem;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(22, 100, 176, 0.12), transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(210, 22, 36, 0.08), transparent 40%),
+    #efe8de;
+}
+
+.capsula {
+  display: grid;
+  width: 100%;
+  max-width: 62rem;
+  overflow: hidden;
+  border-radius: 2.5rem;
+  background-color: #ffffff;
+  box-shadow: 0 30px 80px -40px rgba(15, 23, 42, 0.45);
+}
+
+@media (min-width: 900px) {
+  .capsula {
+    grid-template-columns: 0.9fr 1.1fr;
+  }
+}
+
+.marca {
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 3rem;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.16), transparent 45%),
+    linear-gradient(160deg, #0f172a 0%, #1664b0 70%, #1664b0 100%);
+}
+
+@media (min-width: 900px) {
+  .marca {
+    display: flex;
+  }
+}
+
+.marcaTexto {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.marcaPie {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.escenario {
+  padding: 2rem;
+}
+
+@media (min-width: 640px) {
+  .escenario {
+    padding: 3rem;
+  }
+}
+
+/* Ambos formularios comparten celda: la altura del contenedor es la del más
+   alto y el cambio no produce saltos de diseño. */
+.panelFormularios {
+  display: grid;
+}
+
+.formulario {
+  grid-area: 1 / 1;
+  transition:
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.visible {
+  transform: translateX(0) scale(1);
+  opacity: 1;
+}
+
+.ocultoIzquierda {
+  transform: translateX(-2rem) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ocultoDerecha {
+  transform: translateX(2rem) scale(0.96);
+  opacity: 0;
+  pointer-events: none;
+}

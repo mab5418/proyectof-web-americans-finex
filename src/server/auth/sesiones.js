@@ -4,9 +4,12 @@
 // - En la base de datos se guarda únicamente el hash (SHA-256) del token.
 // - La sesión expira y puede eliminarse para cerrar accesos de inmediato.
 
+import { cookies } from "next/headers";
+import { cache } from "react";
+
 import { db } from "../db/prisma.js";
 import { generarToken, hashToken } from "../../lib/codigos.js";
-import { DURACION_SESION_MS, NOMBRE_COOKIE_SESION } from "../../lib/constantes.js";
+import { DURACION_SESION_MS, NOMBRE_COOKIE_SESION, EstadoUsuario } from "../../lib/constantes.js";
 
 // Opciones de la cookie de sesión.
 export function opcionesCookieSesion(expiracion) {
@@ -85,3 +88,22 @@ export function cabeceraCookieSesion(token, expiraEn) {
 export function cabeceraEliminarCookieSesion() {
   return `${NOMBRE_COOKIE_SESION}=; Path=/; HttpOnly; SameSite=lax; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 }
+
+// --- Uso en Server Components, Server Actions y Route Handlers -------------
+
+// Token de la cookie de sesión cuando no hay un objeto Request disponible.
+export async function leerTokenDeCookies() {
+  const almacen = await cookies();
+  return almacen.get(NOMBRE_COOKIE_SESION)?.value ?? null;
+}
+
+// Usuario de la sesión actual, memoizado por petición para que el layout y las
+// páginas del panel compartan una sola consulta. Devuelve solo los campos
+// necesarios (nunca el hash de contraseña).
+export const usuarioDeSesion = cache(async () => {
+  const sesion = await buscarSesionValida(await leerTokenDeCookies());
+  if (!sesion || sesion.usuario.estado !== EstadoUsuario.ACTIVO) return null;
+
+  const { id, nombre, email, rol, sucursalId } = sesion.usuario;
+  return { id, nombre, email, rol, sucursalId };
+});

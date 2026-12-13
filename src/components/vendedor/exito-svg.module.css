@@ -1,0 +1,17 @@
+.arco {
+  stroke-dasharray: 151;
+  stroke-dashoffset: 151;
+  animation: dibujar 650ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.check {
+  stroke-dasharray: 34;
+  stroke-dashoffset: 34;
+  animation: dibujar 450ms 550ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes dibujar {
+  to {
+    stroke-dashoffset: 0;
+  }
+}

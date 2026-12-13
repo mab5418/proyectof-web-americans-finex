@@ -3,8 +3,10 @@
 // Cada API protegida vuelve a comprobar rol, estado y sucursal. El diseño
 // visual de una página nunca es la única barrera de seguridad.
 
+import { redirect } from "next/navigation";
+
 import { ErrorApi } from "../api/errores.js";
-import { buscarSesionValida, leerTokenDeRequest } from "./sesiones.js";
+import { buscarSesionValida, leerTokenDeRequest, usuarioDeSesion } from "./sesiones.js";
 import { RolUsuario, EstadoUsuario } from "../../lib/constantes.js";
 
 // Requiere una sesión válida. Devuelve { sesion, usuario, token }.
@@ -62,4 +64,28 @@ export function asegurarSucursal(usuario, sucursalId) {
   if (!sucursalId || usuario.sucursalId !== sucursalId) {
     throw new ErrorApi("PROHIBIDO", "No tiene acceso a esta sucursal.", 403);
   }
+}
+
+// --- Protección de páginas (Server Components) -----------------------------
+
+// Debe llamarse al inicio de cada página del panel, antes de consultar datos:
+// leer la cookie hace la ruta dinámica (nunca se prerrenderiza con datos
+// privados) y el redirect impide renderizar contenido sin autorización.
+export async function requerirUsuarioEnPagina(rol) {
+  const usuario = await usuarioDeSesion();
+  if (!usuario) redirect("/login");
+
+  if (rol && usuario.rol !== rol) {
+    redirect(usuario.rol === RolUsuario.ADMIN ? "/admin" : "/vendedor");
+  }
+
+  return usuario;
+}
+
+export function requerirAdminEnPagina() {
+  return requerirUsuarioEnPagina(RolUsuario.ADMIN);
+}
+
+export function requerirVendedorEnPagina() {
+  return requerirUsuarioEnPagina(RolUsuario.VENDEDOR);
 }

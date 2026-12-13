@@ -48,3 +48,15 @@ export function resumirHorarios(horarios = []) {
     return `${dias}: ${texto}`;
   });
 }
+
+const FORMATO_FECHA_HORA = new Intl.DateTimeFormat("es-BO", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/La_Paz",
+});
+
+// Fecha y hora legibles en la zona horaria de Bolivia.
+export function formatearFechaHora(fecha) {
+  if (!fecha) return null;
+  return FORMATO_FECHA_HORA.format(new Date(fecha));
+}

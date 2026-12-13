@@ -42,6 +42,59 @@ const TRAZOS = {
       <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" />
     </>
   ),
+  panel: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  notificaciones: (
+    <>
+      <path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6" />
+      <path d="M10.5 20a2 2 0 0 0 3 0" />
+    </>
+  ),
+  inventario: (
+    <>
+      <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" />
+      <path d="m3 12 9 4.5 9-4.5" />
+      <path d="m3 16.5 9 4.5 9-4.5" />
+    </>
+  ),
+  vendedores: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+      <path d="M16 5.5a3.5 3.5 0 0 1 0 6.5M18 14.5a5.5 5.5 0 0 1 3 4.9" />
+    </>
+  ),
+  ventas: (
+    <>
+      <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z" />
+      <path d="M9 8h6M9 12h6" />
+    </>
+  ),
+  historial: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  bandeja: (
+    <>
+      <path d="M4 13h4l1.5 3h5L16 13h4" />
+      <path d="M6 4h12l3 9v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l3-9Z" />
+    </>
+  ),
+  mostrador: (
+    <>
+      <path d="M4 10v10h16V10" />
+      <path d="M3 10 5 4h14l2 6" />
+      <path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+    </>
+  ),
 };
 
 function Icono({ nombre }) {
@@ -61,7 +114,8 @@ function Icono({ nombre }) {
   );
 }
 
-function esEnlaceActivo(ruta, href) {
+function esEnlaceActivo(ruta, href, exacto = false) {
+  if (exacto) return ruta === href;
   // Los anclajes dentro de la landing no marcan el estado activo.
   if (href.includes("#")) return false;
   if (href === "/") return ruta === "/";
@@ -70,14 +124,20 @@ function esEnlaceActivo(ruta, href) {
 
 // Lista de navegación compartida entre el sidebar de escritorio y el drawer
 // móvil. `conCurvas` activa los recortes cóncavos solo en escritorio.
-export function PanelNavegacion({ categorias = [], conCurvas = true, onNavegar }) {
+export function PanelNavegacion({
+  enlaces = NAVEGACION_PRINCIPAL,
+  categorias = [],
+  conCurvas = true,
+  onNavegar,
+  etiquetaNavegacion = "Navegación principal",
+}) {
   const ruta = usePathname();
 
   return (
-    <nav aria-label="Navegación principal" className="py-2">
+    <nav aria-label={etiquetaNavegacion} className="py-2">
       <ul className="flex flex-col gap-0.5">
-        {NAVEGACION_PRINCIPAL.map((enlace) => {
-          const activo = esEnlaceActivo(ruta, enlace.href);
+        {enlaces.map((enlace) => {
+          const activo = esEnlaceActivo(ruta, enlace.href, enlace.exacto);
 
           return (
             <li key={enlace.href}>

@@ -1,5 +1,7 @@
 // Servicio de sucursales.
 
+import { cache } from "react";
+
 import { db } from "../db/prisma.js";
 import { ErrorApi } from "../api/errores.js";
 
@@ -26,7 +28,8 @@ export function serializarSucursal(s) {
   };
 }
 
-export async function listarSucursalesActivas() {
+// Memoizado por petición: layout, footer y landing comparten el resultado.
+export const listarSucursalesActivas = cache(async () => {
   const sucursales = await db.sucursal.findMany({
     where: { activo: true },
     include: { horarios: { orderBy: { diaSemana: "asc" } } },
@@ -34,7 +37,7 @@ export async function listarSucursalesActivas() {
   });
 
   return sucursales.map(serializarSucursal);
-}
+});
 
 export async function listarSucursales() {
   const sucursales = await db.sucursal.findMany({

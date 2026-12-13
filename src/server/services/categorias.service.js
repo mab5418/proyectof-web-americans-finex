@@ -1,8 +1,12 @@
 // Servicio de categorías.
 
+import { cache } from "react";
+
 import { db } from "../db/prisma.js";
 
-export async function listarCategoriasActivas() {
+// Memoizado por petición: layout, navegación, footer y landing comparten el
+// mismo resultado sin repetir la consulta.
+export const listarCategoriasActivas = cache(async () => {
   const categorias = await db.categoria.findMany({
     where: { activo: true },
     orderBy: [{ orden: "asc" }, { nombre: "asc" }],
@@ -17,4 +21,4 @@ export async function listarCategoriasActivas() {
     imagenAlt: c.imagenAlt,
     orden: c.orden,
   }));
-}
+});

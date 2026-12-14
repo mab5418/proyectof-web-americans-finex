@@ -55,6 +55,17 @@ const FORMATO_FECHA_HORA = new Intl.DateTimeFormat("es-BO", {
   timeZone: "America/La_Paz",
 });
 
+const FORMATO_FECHA_DIA = new Intl.DateTimeFormat("es-BO", {
+  dateStyle: "medium",
+  timeZone: "America/La_Paz",
+});
+
+// Fecha legible (sin hora) en la zona horaria de Bolivia.
+export function formatearFechaDia(fecha) {
+  if (!fecha) return null;
+  return FORMATO_FECHA_DIA.format(new Date(fecha));
+}
+
 // Fecha y hora legibles en la zona horaria de Bolivia.
 export function formatearFechaHora(fecha) {
   if (!fecha) return null;

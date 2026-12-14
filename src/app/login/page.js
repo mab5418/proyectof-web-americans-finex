@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { CapsulaAuth } from "@/components/auth/capsula-auth";
+import { CapsulaAuthUrl } from "@/components/auth/capsula-auth-url";
 import { metadatosPagina } from "@/lib/seo";
 
 export const metadata = metadatosPagina({
@@ -9,18 +10,10 @@ export const metadata = metadatosPagina({
   noindex: true,
 });
 
-export default function LoginPage({ searchParams }) {
+export default function LoginPage() {
   return (
     <Suspense fallback={<CapsulaAuth />}>
-      <CapsulaConParametros searchParams={searchParams} />
+      <CapsulaAuthUrl />
     </Suspense>
   );
-}
-
-async function CapsulaConParametros({ searchParams }) {
-  const parametros = (await searchParams) ?? {};
-  const invitacion =
-    typeof parametros.invitacion === "string" ? parametros.invitacion : undefined;
-
-  return <CapsulaAuth invitacion={invitacion} />;
 }

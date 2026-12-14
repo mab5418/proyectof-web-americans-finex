@@ -51,6 +51,16 @@ const PALABRAS = [
   "hdp",
   "ptm",
   "ctm",
+  "malnacido",
+  "malnacida",
+  "gilipollas",
+  "subnormal",
+  "culiao",
+  "culiada",
+  "conchudo",
+  "conchuda",
+  "mamon",
+  "mamona",
 ];
 
 function normalizar(texto) {
@@ -100,3 +110,6 @@ export function detectarLenguajeOfensivo(texto) {
 
 export const MENSAJE_NOTAS_OFENSIVAS =
   "Las notas contienen lenguaje ofensivo. Escribe el detalle con respeto.";
+
+export const MENSAJE_COMENTARIO_OFENSIVO =
+  "El comentario contiene lenguaje ofensivo o insultos. Escribe tu opinión con respeto.";

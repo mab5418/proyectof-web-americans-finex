@@ -3,6 +3,21 @@
    cubic-bezier(0.65, 0, 0.35, 1) a 60 FPS. */
 
 .contenedor {
+  /* La autenticación conserva siempre la paleta clara oficial, aunque el
+     panel tenga activado el tema oscuro. Las variables se heredan a los
+     campos y textos que usan las utilidades de Tailwind. */
+  --fondo-app: var(--marca-azul);
+  --fondo-lateral: var(--marca-azul);
+  --superficie: var(--marca-arena);
+  --superficie-elevada: var(--marca-blanco);
+  --superficie-indicador: var(--marca-blanco);
+  --fondo-icono: var(--marca-arena);
+  --texto-icono: var(--marca-azul);
+  --texto-principal: var(--marca-acero);
+  --texto-lateral: var(--marca-blanco);
+
+  color-scheme: light;
+  color: var(--texto-principal);
   display: grid;
   min-height: 100dvh;
   place-items: center;

@@ -443,6 +443,23 @@ model ActividadUsuario {
 }
 
 // ---------------------------------------------------------------------------
+// Calificaciones del sistema
+// ---------------------------------------------------------------------------
+
+// Opiniones de los clientes sobre el sistema. Solo se muestran las visibles y
+// las estrellas se validan en la aplicación y en la base de datos (1 a 5).
+model CalificacionCliente {
+  id            String   @id @default(uuid()) @db.Uuid
+  nombreCliente String
+  estrellas     Int
+  comentario    String
+  visible       Boolean  @default(true)
+  creadaEn      DateTime @default(now())
+
+  @@index([visible, creadaEn])
+}
+
+// ---------------------------------------------------------------------------
 // Notificaciones
 // ---------------------------------------------------------------------------
 

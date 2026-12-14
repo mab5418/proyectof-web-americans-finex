@@ -6,7 +6,7 @@ import { useState } from "react";
 import { api, esErrorApi } from "@/lib/api-client";
 
 // Cierre de sesión desde los paneles: elimina la sesión en el servidor y
-// navega al login.
+// navega al inicio del sitio, donde vive el acceso de inicio de sesión.
 export function BotonSalir({ className = "" }) {
   const router = useRouter();
   const [saliendo, setSaliendo] = useState(false);
@@ -29,7 +29,7 @@ export function BotonSalir({ className = "" }) {
       }
     }
 
-    router.replace("/login");
+    router.replace("/");
     router.refresh();
   }
 

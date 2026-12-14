@@ -1,41 +1,51 @@
-/* Sidebar Curve Outside.
-   El elemento activo es una cápsula azul pegada al borde derecho del sidebar.
-   Dos recortes cóncavos (radial-gradient) unen la cápsula con el fondo blanco:
-   no son simples esquinas redondeadas. */
+/* Curve Outside compartido por las navegaciones de Cliente, Vendedor y Admin. */
 
 .enlace {
-  --radio-curva: 14px;
-  --fondo-curva: #ffffff;
-
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.75rem;
   min-height: 3rem;
   padding: 0.5rem 1.25rem;
-  border-radius: 9999px 0 0 9999px;
-  color: color-mix(in srgb, #0f172a 68%, transparent);
+  border-radius: 9999px;
+  color: color-mix(in srgb, var(--texto-lateral) 86%, transparent);
   font-size: 0.875rem;
   font-weight: 500;
   transition:
-    background-color 180ms ease,
-    color 180ms ease;
+    color 220ms ease,
+    background-color 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
 }
 
 .enlace:hover {
-  background-color: color-mix(in srgb, #efe8de 65%, transparent);
-  color: #0f172a;
+  z-index: 2;
+  transform: translateY(-2px);
+  background-color: color-mix(in srgb, #ffffff 14%, transparent);
+  color: var(--texto-lateral);
+  box-shadow: 0 8px 18px color-mix(in srgb, #0f172a 18%, transparent);
 }
 
 .enlace:focus-visible {
-  outline: 2px solid #1664b0;
+  outline: 2px solid var(--marca-arena);
   outline-offset: -2px;
 }
 
 .enlaceActivo,
 .enlaceActivo:hover {
-  background-color: #1664b0;
-  color: #ffffff;
+  background-color: var(--superficie-indicador);
+  color: var(--marca-acero);
+}
+
+.enlaceConCurva,
+.enlaceConCurva:hover {
+  background-color: transparent;
+}
+
+.enlaceConCurva:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .iconoCirculo {
@@ -45,18 +55,104 @@
   height: 2rem;
   flex: none;
   border-radius: 9999px;
-  background-color: #efe8de;
-  color: #1664b0;
-  transition: background-color 180ms ease;
+  background-color: var(--fondo-icono);
+  color: var(--texto-icono);
+  transition:
+    background-color 240ms ease,
+    color 240ms ease,
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease;
+}
+
+.enlace:hover .iconoCirculo {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 4px 10px color-mix(in srgb, #0f172a 16%, transparent);
 }
 
 .enlaceActivo .iconoCirculo {
-  background-color: #ffffff;
+  background-color: var(--marca-azul);
+  color: var(--marca-blanco);
+  transform: scale(1.08);
+}
+
+.enlaceActivo:hover .iconoCirculo {
+  transform: translateY(-2px) scale(1.1);
 }
 
 /* En el drawer móvil no se fuerza el recorte de escritorio: cápsula completa. */
 .enlaceRedondeado {
   border-radius: 9999px;
+  color: color-mix(in srgb, var(--texto-principal) 72%, transparent);
+}
+
+.enlaceRedondeado:hover {
+  background-color: color-mix(in srgb, #1664b0 10%, #efe8de);
+  color: var(--texto-principal);
+}
+
+.enlaceRedondeado.enlaceActivo,
+.enlaceRedondeado.enlaceActivo:hover {
+  background-color: #1664b0;
+  color: var(--marca-blanco);
+}
+
+.enlaceRedondeado.enlaceActivo .iconoCirculo {
+  background-color: var(--superficie-elevada);
+  color: #1664b0;
+}
+
+.indicador {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--indicador-altura, 0px);
+  padding: 0;
+  pointer-events: none;
+  transform: translateY(var(--indicador-y, 0px));
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.indicadorOculto {
+  opacity: 0;
+}
+
+.indicadorVisible {
+  opacity: 1;
+}
+
+.indicadorFondo {
+  --radio-curva: 16px;
+  --fondo-curva: var(--fondo-lateral);
+
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px 0 0 9999px;
+  background: var(--superficie-indicador);
+}
+
+@media (min-width: 1024px) {
+  :global(html[data-sidebar-mode="compact"]) .enlace {
+    width: 4rem;
+    justify-content: center;
+    gap: 0;
+    margin-inline: auto;
+    padding-inline: 0.25rem;
+  }
+
+  :global(html[data-sidebar-mode="compact"]) .enlaceCategoria {
+    min-height: 3rem;
+  }
+
+  :global(html[data-sidebar-mode="compact"]) .puntoCategoria {
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0;
+  }
 }
 
 .enlaceCategoria {
@@ -71,24 +167,31 @@
   margin-inline: 0.8125rem 0.25rem;
   flex: none;
   border-radius: 9999px;
-  background-color: color-mix(in srgb, #1664b0 45%, transparent);
+  background-color: color-mix(in srgb, #ffffff 55%, transparent);
   transition: background-color 180ms ease;
 }
 
 .enlaceCategoria:hover .puntoCategoria {
-  background-color: #1664b0;
+  background-color: #ffffff;
 }
 
-.curva {
+.curvasActivas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.curvasActivas::before,
+.curvasActivas::after {
   position: absolute;
   right: 0;
   width: var(--radio-curva);
   height: var(--radio-curva);
-  pointer-events: none;
+  content: "";
 }
 
-.curvaSuperior {
-  top: 0;
+.curvasActivas::before {
+  top: calc(var(--radio-curva) * -1);
   background: radial-gradient(
     circle at 0 100%,
     transparent calc(var(--radio-curva) - 0.5px),
@@ -96,11 +199,46 @@
   );
 }
 
-.curvaInferior {
-  bottom: 0;
+.curvasActivas::after {
+  bottom: calc(var(--radio-curva) * -1);
   background: radial-gradient(
     circle at 0 0,
     transparent calc(var(--radio-curva) - 0.5px),
     var(--fondo-curva) var(--radio-curva)
   );
+}
+
+.fondoDrawer {
+  animation: aparecerFondo 180ms ease-out both;
+}
+
+.cajonDrawer {
+  animation: entrarCajon 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes aparecerFondo {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes entrarCajon {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fondoDrawer,
+  .cajonDrawer {
+    animation: none;
+  }
 }

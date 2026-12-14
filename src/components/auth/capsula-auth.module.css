@@ -1,5 +1,6 @@
-/* Cápsula de autenticación: panel de marca + formularios animados.
-   La transición usa translateX, scale y opacity durante 700 ms. */
+/* Cápsula de autenticación: panel flotante deslizante + intercambio de formularios.
+   La transición utiliza translateX, scale y opacity durante 700 ms con
+   cubic-bezier(0.65, 0, 0.35, 1) a 60 FPS. */
 
 .contenedor {
   display: grid;
@@ -7,43 +8,147 @@
   place-items: center;
   padding: 2rem 1rem;
   background:
-    radial-gradient(circle at 15% 15%, rgba(22, 100, 176, 0.12), transparent 45%),
+    radial-gradient(circle at 15% 15%, rgba(22, 100, 176, 0.14), transparent 45%),
     radial-gradient(circle at 85% 85%, rgba(210, 22, 36, 0.08), transparent 40%),
     #efe8de;
 }
 
 .capsula {
-  display: grid;
+  position: relative;
   width: 100%;
-  max-width: 62rem;
+  max-width: 64rem;
   overflow: hidden;
-  border-radius: 2.5rem;
+  border-radius: 2.75rem;
   background-color: #ffffff;
-  box-shadow: 0 30px 80px -40px rgba(15, 23, 42, 0.45);
+  box-shadow:
+    0 32px 80px -36px rgba(15, 23, 42, 0.45),
+    0 12px 32px -16px rgba(22, 100, 176, 0.18);
+}
+
+.escenario {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 36rem;
 }
 
 @media (min-width: 900px) {
-  .capsula {
-    grid-template-columns: 0.9fr 1.1fr;
+  .escenario {
+    grid-template-columns: 1fr 1fr;
+    min-height: 39rem;
   }
 }
 
-.marca {
+/* En móvil (< 900px) ambos formularios comparten la única celda del grid
+   y se deslizan horizontalmente con fade y scale. En escritorio (>= 900px),
+   Login vive en la columna izquierda y Registro en la columna derecha,
+   mientras la cápsula flotante se desliza de derecha a izquierda o viceversa. */
+.celdaFormulario {
+  grid-area: 1 / 1;
+  width: 100%;
+  padding: 2.25rem 1.75rem;
+  will-change: transform, opacity;
+  transition:
+    transform 700ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 700ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@media (min-width: 640px) {
+  .celdaFormulario {
+    padding: 3rem 2.5rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .celdaLogin {
+    grid-column: 1 / 2;
+    grid-row: 1;
+  }
+
+  .celdaRegistro {
+    grid-column: 2 / 3;
+    grid-row: 1;
+  }
+}
+
+.formularioActivo {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+  z-index: 2;
+}
+
+.formularioSalienteIzquierda {
+  transform: translate3d(-3.5rem, 0, 0) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.formularioSalienteDerecha {
+  transform: translate3d(3.5rem, 0, 0) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Panel flotante tipo cápsula deslizante (visible en escritorio).
+   En modoLogin descansa en la mitad derecha (translateX(0%)) cubriendo la
+   columna de Registro; al pasar a modoRegistro se desliza suavemente de
+   derecha a izquierda (translateX(-100%)) cubriendo la columna de Login. */
+.panelDeslizante {
   display: none;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: 3rem;
-  color: #ffffff;
-  background:
-    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.16), transparent 45%),
-    linear-gradient(160deg, #0f172a 0%, #1664b0 70%, #1664b0 100%);
 }
 
 @media (min-width: 900px) {
-  .marca {
+  .panelDeslizante {
+    position: absolute;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    left: 50%;
+    width: calc(50% - 0.75rem);
+    z-index: 10;
     display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 3rem;
+    color: #ffffff;
+    border-radius: 2.25rem;
+    background:
+      radial-gradient(circle at 82% 18%, rgba(56, 189, 248, 0.28), transparent 48%),
+      radial-gradient(circle at 18% 85%, rgba(22, 100, 176, 0.45), transparent 55%),
+      linear-gradient(155deg, #1664b0 0%, #0f3f7a 52%, #0f172a 100%);
+    box-shadow:
+      -18px 20px 48px -18px rgba(15, 23, 42, 0.55),
+      inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    will-change: transform, box-shadow, border-radius;
+    transition:
+      transform 700ms cubic-bezier(0.65, 0, 0.35, 1),
+      box-shadow 700ms cubic-bezier(0.65, 0, 0.35, 1),
+      border-radius 700ms cubic-bezier(0.65, 0, 0.35, 1);
   }
+
+  .modoLogin .panelDeslizante {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .modoRegistro .panelDeslizante {
+    transform: translate3d(calc(-100% - 0.75rem), 0, 0);
+    box-shadow:
+      18px 20px 48px -18px rgba(15, 23, 42, 0.55),
+      inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  }
+}
+
+.marcaCabecera {
+  display: flex;
+  align-items: center;
+}
+
+.marcaCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
 }
 
 .marcaTexto {
@@ -53,47 +158,19 @@
   letter-spacing: -0.02em;
 }
 
+.marcaAccion {
+  display: flex;
+  align-items: center;
+}
+
 .marcaPie {
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.72);
 }
 
-.escenario {
-  padding: 2rem;
-}
-
-@media (min-width: 640px) {
-  .escenario {
-    padding: 3rem;
+@media (prefers-reduced-motion: reduce) {
+  .celdaFormulario,
+  .panelDeslizante {
+    transition: none !important;
   }
-}
-
-/* Ambos formularios comparten celda: la altura del contenedor es la del más
-   alto y el cambio no produce saltos de diseño. */
-.panelFormularios {
-  display: grid;
-}
-
-.formulario {
-  grid-area: 1 / 1;
-  transition:
-    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.visible {
-  transform: translateX(0) scale(1);
-  opacity: 1;
-}
-
-.ocultoIzquierda {
-  transform: translateX(-2rem) scale(0.96);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.ocultoDerecha {
-  transform: translateX(2rem) scale(0.96);
-  opacity: 0;
-  pointer-events: none;
 }

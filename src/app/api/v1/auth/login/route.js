@@ -12,6 +12,8 @@ export const POST = controlador(async (request) => {
     throw new ErrorApi("VALIDACION", "Datos de inicio de sesión inválidos.", 400, detallesDeZod(validado));
   }
 
+  // El servicio devuelve el mismo error para credenciales inválidas sin
+  // confirmar al cliente si el correo está registrado.
   const usuario = await autenticarUsuario(validado.data.email, validado.data.contrasena);
   const { token, expiraEn } = await crearSesion(usuario.id, datosDeNavegador(request));
 

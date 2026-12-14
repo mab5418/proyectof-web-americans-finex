@@ -79,7 +79,7 @@ function serializarReservaPublica(r) {
 export async function crearReserva(datos) {
   const codigo = generarCodigoPublico();
 
-  const reserva = await db.$transaction(async (tx) => {
+  const reservaId = await db.$transaction(async (tx) => {
     const sucursal = await tx.sucursal.findFirst({ where: { id: datos.sucursalId, activo: true } });
     if (!sucursal) throw new ErrorApi("SUCURSAL_INVALIDA", "La sucursal no existe o está inactiva.", 404);
 
@@ -189,10 +189,12 @@ export async function crearReserva(datos) {
       },
     });
 
-    return tx.reserva.findUnique({
-      where: { id: creada.id },
-      include: { items: true, sucursal: true },
-    });
+    return creada.id;
+  }, { maxWait: 10000, timeout: 20000 });
+
+  const reserva = await db.reserva.findUnique({
+    where: { id: reservaId },
+    include: { items: true, sucursal: true },
   });
 
   await registrarActividad({
@@ -318,7 +320,7 @@ export async function transicionarReserva(id, { estado, motivoCancelacion }, usu
       where: { id },
       include: { items: true, sucursal: true },
     });
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 
   await registrarActividad({
     usuarioId: usuario.id,

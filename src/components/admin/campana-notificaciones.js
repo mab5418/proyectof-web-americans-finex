@@ -84,7 +84,7 @@ export function CampanaNotificaciones({ iniciales = [], noLeidasIniciales = 0 })
         aria-expanded={abierto}
         aria-controls="panel-notificaciones"
         aria-label={`Notificaciones${noLeidas > 0 ? `, ${noLeidas} sin leer` : ""}`}
-        className="relative grid size-10 place-items-center rounded-full text-acero transition-colors hover:bg-arena focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+        className="relative grid size-10 place-items-center rounded-full text-acero transition-colors hover:bg-arena focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul lg:text-white lg:hover:bg-white/10 lg:focus-visible:outline-white"
       >
         <svg
           viewBox="0 0 24 24"

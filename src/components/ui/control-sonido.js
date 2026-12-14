@@ -33,7 +33,7 @@ export function ControlSonido({ className = "" }) {
       aria-pressed={silenciado}
       aria-label={silenciado ? "Activar sonidos" : "Silenciar sonidos"}
       title={silenciado ? "Activar sonidos" : "Silenciar sonidos"}
-      className={`grid size-10 place-items-center rounded-full text-acero transition-colors hover:bg-arena focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul ${className}`}
+      className={`grid size-10 place-items-center rounded-full text-acero transition-colors hover:bg-arena focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul lg:text-white lg:hover:bg-white/10 lg:focus-visible:outline-white ${className}`}
     >
       {silenciado ? (
         <svg

@@ -7,6 +7,9 @@ import { generarToken, hashToken, normalizarEmail } from "../../lib/codigos.js";
 import { DURACION_INVITACION_MS, RolUsuario, EstadoUsuario } from "../../lib/constantes.js";
 
 const SELECCION_SUCURSAL = { id: true, nombre: true, slug: true };
+const HASH_CONTRASENA_INEXISTENTE =
+  "scrypt:YWYtbG9naW4tZHVtbXktc2FsdA:67pZcO7NTTRdEkPhdi7HA7D4n7fwz-TpL1tz2uM_QgVTYPcG-i1K7ggUdoKkxSXkinkdTcx1Qpgi7opRdaETFg";
+const MENSAJE_CREDENCIALES_INVALIDAS = "Correo o contraseña incorrectos.";
 
 export function serializarUsuario(u) {
   return {
@@ -23,21 +26,20 @@ export function serializarUsuario(u) {
   };
 }
 
-// Verifica credenciales y estado. Devuelve el usuario si es correcto.
+// Verifica credenciales y estado. Los errores no revelan si el correo existe.
 export async function autenticarUsuario(email, contrasena) {
   const usuario = await db.usuario.findUnique({ where: { email: normalizarEmail(email) } });
 
   if (!usuario) {
-    throw new ErrorApi("CREDENCIALES_INVALIDAS", "Correo o contraseña incorrectos.", 401);
+    // Ejecuta el mismo KDF que para una contraseña incorrecta y reduce la
+    // diferencia temporal entre una cuenta inexistente y una existente.
+    await verificarContrasena(contrasena, HASH_CONTRASENA_INEXISTENTE);
+    throw new ErrorApi("CREDENCIALES_INVALIDAS", MENSAJE_CREDENCIALES_INVALIDAS, 401);
   }
 
   const valida = await verificarContrasena(contrasena, usuario.passwordHash);
-  if (!valida) {
-    throw new ErrorApi("CREDENCIALES_INVALIDAS", "Correo o contraseña incorrectos.", 401);
-  }
-
-  if (usuario.estado !== EstadoUsuario.ACTIVO) {
-    throw new ErrorApi("CUENTA_DESACTIVADA", "La cuenta está desactivada.", 403);
+  if (!valida || usuario.estado !== EstadoUsuario.ACTIVO) {
+    throw new ErrorApi("CREDENCIALES_INVALIDAS", MENSAJE_CREDENCIALES_INVALIDAS, 401);
   }
 
   await db.usuario.update({ where: { id: usuario.id }, data: { ultimoAccesoEn: new Date() } });

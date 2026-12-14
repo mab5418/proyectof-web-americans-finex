@@ -86,7 +86,16 @@ export function cabeceraCookieSesion(token, expiraEn) {
 
 // Cabecera "Set-Cookie" para eliminar la cookie de sesión.
 export function cabeceraEliminarCookieSesion() {
-  return `${NOMBRE_COOKIE_SESION}=; Path=/; HttpOnly; SameSite=lax; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  const partes = [
+    `${NOMBRE_COOKIE_SESION}=`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=lax",
+    "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+  ];
+  if (process.env.NODE_ENV === "production") partes.push("Secure");
+  return partes.join("; ");
 }
 
 // --- Uso en Server Components, Server Actions y Route Handlers -------------

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { NAVEGACION_PRINCIPAL } from "@/data/contenido-oficial";
 import { CurvasActivas } from "./sidebar-curve";
@@ -132,10 +133,68 @@ export function PanelNavegacion({
   etiquetaNavegacion = "Navegación principal",
 }) {
   const ruta = usePathname();
+  const listaRef = useRef(null);
+  const enlacesRef = useRef(new Map());
+  const [indicador, setIndicador] = useState(null);
+  const enlaceActivoHref = enlaces.find((enlace) =>
+    esEnlaceActivo(ruta, enlace.href, enlace.exacto),
+  )?.href;
+
+  useEffect(() => {
+    if (!conCurvas || !enlaceActivoHref) return undefined;
+
+    const actualizarIndicador = () => {
+      const lista = listaRef.current;
+      const elemento = enlacesRef.current.get(enlaceActivoHref);
+      if (!lista || !elemento) return;
+
+      const cajaLista = lista.getBoundingClientRect();
+      const cajaEnlace = elemento.getBoundingClientRect();
+      setIndicador({
+        y: cajaEnlace.top - cajaLista.top,
+        altura: cajaEnlace.height,
+      });
+    };
+
+    const frameInicial = window.requestAnimationFrame(actualizarIndicador);
+    window.addEventListener("resize", actualizarIndicador);
+
+    const observador =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(actualizarIndicador);
+    if (listaRef.current) observador?.observe(listaRef.current);
+
+    return () => {
+      window.cancelAnimationFrame(frameInicial);
+      window.removeEventListener("resize", actualizarIndicador);
+      observador?.disconnect();
+    };
+  }, [conCurvas, enlaceActivoHref]);
 
   return (
     <nav aria-label={etiquetaNavegacion} className="py-2">
-      <ul className="flex flex-col gap-0.5">
+      <ul ref={listaRef} className="relative flex flex-col gap-0.5">
+        {conCurvas ? (
+          <li
+            aria-hidden="true"
+            className={`${estilos.indicador} ${
+              indicador && enlaceActivoHref
+                ? estilos.indicadorVisible
+                : estilos.indicadorOculto
+            }`}
+            style={
+              indicador
+                ? {
+                    "--indicador-y": `${indicador.y}px`,
+                    "--indicador-altura": `${indicador.altura}px`,
+                  }
+                : undefined
+            }
+          >
+            <span className={estilos.indicadorFondo}>
+              <CurvasActivas />
+            </span>
+          </li>
+        ) : null}
         {enlaces.map((enlace) => {
           const activo = esEnlaceActivo(ruta, enlace.href, enlace.exacto);
 
@@ -144,20 +203,27 @@ export function PanelNavegacion({
               <Link
                 href={enlace.href}
                 onClick={onNavegar}
+                title={enlace.etiqueta}
+                data-sidebar-tooltip={enlace.etiqueta}
+                aria-label={enlace.etiqueta}
+                ref={(elemento) => {
+                  if (elemento) enlacesRef.current.set(enlace.href, elemento);
+                  else enlacesRef.current.delete(enlace.href);
+                }}
                 aria-current={activo ? "page" : undefined}
                 className={[
                   estilos.enlace,
                   activo ? estilos.enlaceActivo : "",
+                  conCurvas ? estilos.enlaceConCurva : "",
                   conCurvas ? "" : estilos.enlaceRedondeado,
                 ]
                   .filter(Boolean)
                   .join(" ")}
               >
-                {activo && conCurvas ? <CurvasActivas /> : null}
                 <span className={estilos.iconoCirculo}>
                   <Icono nombre={enlace.clave} />
                 </span>
-                <span>{enlace.etiqueta}</span>
+                <span data-sidebar-label>{enlace.etiqueta}</span>
               </Link>
             </li>
           );
@@ -166,7 +232,12 @@ export function PanelNavegacion({
 
       {categorias.length > 0 ? (
         <div className="mt-6">
-          <p className="px-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-acero/40">
+          <p
+            className={`px-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.18em] ${
+              conCurvas ? "text-white/65" : "text-acero/40"
+            }`}
+            data-sidebar-label
+          >
             Categorías
           </p>
           <ul className="flex flex-col gap-0.5">
@@ -175,6 +246,8 @@ export function PanelNavegacion({
                 <Link
                   href={`/productos?categoria=${categoria.slug}`}
                   onClick={onNavegar}
+                  title={categoria.nombre}
+                  aria-label={categoria.nombre}
                   className={[
                     estilos.enlace,
                     estilos.enlaceCategoria,
@@ -184,7 +257,7 @@ export function PanelNavegacion({
                     .join(" ")}
                 >
                   <span className={estilos.puntoCategoria} aria-hidden="true" />
-                  <span>{categoria.nombre}</span>
+                  <span data-sidebar-label>{categoria.nombre}</span>
                 </Link>
               </li>
             ))}

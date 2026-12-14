@@ -1,4 +1,5 @@
 import { Poppins } from "next/font/google";
+import Script from "next/script";
 
 import "./globals.css";
 import { SITIO, urlAbsoluta } from "@/lib/seo";
@@ -41,9 +42,23 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={`${poppins.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-white font-sans text-acero">
+    <html
+      lang="es"
+      className={`${poppins.variable} h-full antialiased`}
+      data-theme="claro"
+      data-sidebar-mode="expanded"
+      suppressHydrationWarning
+    >
+      <body className="flex min-h-full flex-col font-sans">
         {children}
+        <Script
+          id="preferencias-interfaz"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html:
+              '(function(){try{var t=localStorage.getItem("af-tema");if(t==="claro"||t==="oscuro")document.documentElement.dataset.theme=t;var m=localStorage.getItem("af-sidebar-mode");if(m==="expanded"||m==="compact")document.documentElement.dataset.sidebarMode=m}catch(e){}})()',
+          }}
+        />
       </body>
     </html>
   );

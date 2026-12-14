@@ -14,11 +14,11 @@ import { listarSucursalesActivas } from "@/server/services/sucursales.service";
 export default function SitioLayout({ children }) {
   return (
     <ReservaProvider>
-      <div className="flex min-h-dvh flex-col lg:flex-row">
+      <div className="fondo-corporativo flex min-h-dvh flex-col lg:flex-row">
         <Suspense
           fallback={
             <aside
-              className="hidden w-72 shrink-0 border-r border-acero/10 bg-white lg:block"
+              className="fondo-lateral hidden w-72 shrink-0 lg:block"
               aria-hidden="true"
             />
           }
@@ -31,7 +31,7 @@ export default function SitioLayout({ children }) {
             <NavegacionConCategorias />
           </Suspense>
 
-          <main className="flex-1">{children}</main>
+          <main className="m-2 flex-1 rounded-3xl bg-arena sm:m-3">{children}</main>
 
           <Suspense fallback={<Footer />}>
             <FooterConDatos />

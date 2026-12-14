@@ -103,6 +103,11 @@ const SECUENCIAS = {
     { frecuencia: 659.25, inicio: 0.13, duracion: 0.14, volumen: 0.07 },
     { frecuencia: 783.99, inicio: 0.26, duracion: 0.22, volumen: 0.07 },
   ],
+  // Doble tono breve para indicar una validación o acción no completada.
+  error: [
+    { frecuencia: 330, inicio: 0, duracion: 0.12, volumen: 0.045 },
+    { frecuencia: 247, inicio: 0.13, duracion: 0.17, volumen: 0.045 },
+  ],
 };
 
 // Prepara el AudioContext dentro de un gesto del usuario (clic). Debe llamarse
@@ -118,7 +123,7 @@ export function prepararAudioSonido() {
   }
 }
 
-// Reproduce "alerta", "confirmacion" o "exito". No lanza errores.
+// Reproduce "alerta", "confirmacion", "exito" o "error". No lanza errores.
 export function reproducirSonido(tipo = "confirmacion") {
   if (estaSilenciado()) return;
   const secuencia = SECUENCIAS[tipo];

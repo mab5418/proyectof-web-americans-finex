@@ -8,16 +8,37 @@ import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { CampoContrasena } from "@/components/ui/campo-contrasena";
 import { api, esErrorApi } from "@/lib/api-client";
+import { prepararAudioSonido, reproducirSonido } from "@/lib/sonidos";
 
 const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MENSAJE_CREDENCIALES = "No se pudo iniciar sesión. Verifica el correo y la contraseña.";
 
 function erroresDeServidor(err) {
-  if (!esErrorApi(err) || !Array.isArray(err.detalles)) return {};
-  return Object.fromEntries(
-    err.detalles
-      .filter((detalle) => detalle?.campo)
-      .map((detalle) => [String(detalle.campo).split(".")[0], detalle.mensaje]),
-  );
+  if (!esErrorApi(err) || err.codigo !== "VALIDACION" || !Array.isArray(err.detalles)) {
+    return {};
+  }
+
+  const errores = {};
+  for (const detalle of err.detalles) {
+    const campo = String(detalle?.campo ?? "").split(".")[0];
+    if (campo === "email") {
+      errores.email =
+        typeof detalle.mensaje === "string" && detalle.mensaje.toLowerCase().includes("válido")
+          ? "Escribe un correo válido (ejemplo@dominio.com)."
+          : "Escribe tu correo.";
+    }
+    if (campo === "contrasena") errores.contrasena = "Escribe tu contraseña.";
+  }
+
+  return errores;
+}
+
+function mensajeDeServidor(err) {
+  if (!esErrorApi(err)) return "No se pudo iniciar sesión. Inténtalo nuevamente.";
+  if (err.codigo === "CREDENCIALES_INVALIDAS") return MENSAJE_CREDENCIALES;
+  if (err.codigo === "VALIDACION") return "Revisa los campos indicados.";
+  if (err.codigo === "INTERNO") return "Ocurrió un problema. Inténtalo más tarde.";
+  return "No se pudo iniciar sesión. Inténtalo nuevamente.";
 }
 
 export function LoginForm({ onCambiar }) {
@@ -30,6 +51,7 @@ export function LoginForm({ onCambiar }) {
   function cambiar(clave, valor) {
     setDatos((actuales) => ({ ...actuales, [clave]: valor }));
     setErrores((actuales) => ({ ...actuales, [clave]: undefined }));
+    setError(null);
   }
 
   function validar() {
@@ -47,10 +69,16 @@ export function LoginForm({ onCambiar }) {
 
   async function alEnviar(evento) {
     evento.preventDefault();
-    if (enviando || !validar()) return;
+    if (enviando) return;
+
+    prepararAudioSonido();
+    setError(null);
+    if (!validar()) {
+      reproducirSonido("error");
+      return;
+    }
 
     setEnviando(true);
-    setError(null);
 
     try {
       const respuesta = await api.crear("/auth/login", {
@@ -61,8 +89,25 @@ export function LoginForm({ onCambiar }) {
       router.push(usuario.rol === "ADMIN" ? "/admin" : "/vendedor");
       router.refresh();
     } catch (err) {
-      setErrores(erroresDeServidor(err));
-      setError(esErrorApi(err) ? err.mensaje : "No se pudo iniciar sesión.");
+      const erroresServidor = erroresDeServidor(err);
+      setErrores(erroresServidor);
+
+      if (esErrorApi(err) && err.codigo === "CREDENCIALES_INVALIDAS") {
+        setErrores({
+          email: "Revisa el correo ingresado.",
+          contrasena: "Revisa la contraseña.",
+        });
+        setDatos((actuales) => ({ ...actuales, contrasena: "" }));
+        setError(MENSAJE_CREDENCIALES);
+      } else {
+        setError(
+          Object.keys(erroresServidor).length > 0
+            ? null
+            : mensajeDeServidor(err),
+        );
+      }
+
+      reproducirSonido("error");
       setEnviando(false);
     }
   }
@@ -81,6 +126,8 @@ export function LoginForm({ onCambiar }) {
           id="login-email"
           tipo="email"
           autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
           value={datos.email}
           onChange={(evento) => cambiar("email", evento.target.value)}
           error={errores.email}

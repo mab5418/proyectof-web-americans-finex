@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -49,7 +49,30 @@ function MarcadorProducto() {
 
 // Venta directa de mostrador: descuenta stockActual de forma transaccional en
 // el servidor. Aquí solo se arma la venta y se envían productoId + cantidad.
-export function VentaMostrador({ productos = [], sucursal }) {
+// Envoltorio con `key` y generación: al volver del comprobante o restaurar la
+// página desde la caché del navegador (bfcache), el formulario se monta de cero
+// y no conserva productos, búsqueda ni datos del cliente.
+export function VentaMostrador(props) {
+  const [generacion, setGeneracion] = useState(0);
+
+  useEffect(() => {
+    function alMostrar(evento) {
+      if (evento.persisted) setGeneracion((actual) => actual + 1);
+    }
+
+    window.addEventListener("pageshow", alMostrar);
+    return () => window.removeEventListener("pageshow", alMostrar);
+  }, []);
+
+  return (
+    <FormularioMostrador
+      key={`mostrador-${props.sucursal?.id ?? "sucursal"}-${generacion}`}
+      {...props}
+    />
+  );
+}
+
+function FormularioMostrador({ productos = [], sucursal }) {
   const router = useRouter();
   const [busqueda, setBusqueda] = useState("");
   const [lineas, setLineas] = useState([]);
@@ -191,6 +214,16 @@ export function VentaMostrador({ productos = [], sucursal }) {
       });
 
       reproducirSonido("exito");
+
+      // Limpia por completo la venta antes de salir al comprobante.
+      setLineas([]);
+      setBusqueda("");
+      setMetodoPago(MetodoPago.EFECTIVO);
+      setCliente({ nombre: "", telefono: "" });
+      setErrores({});
+      setError(null);
+      setAviso(null);
+
       router.refresh();
       router.push(`/vendedor/ventas/${respuesta.data.id}/comprobante`);
     } catch (err) {

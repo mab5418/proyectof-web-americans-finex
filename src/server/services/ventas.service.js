@@ -71,7 +71,7 @@ function calcularLineas(datos, productos) {
 
 // Venta directa de mostrador: descuenta stockActual en una transacción.
 export async function crearVentaMostrador(datos, usuario) {
-  const venta = await db.$transaction(async (tx) => {
+  const ventaId = await db.$transaction(async (tx) => {
     if (usuario.rol !== RolUsuario.ADMIN && !usuario.sucursalId) {
       throw new ErrorApi(
         "SIN_SUCURSAL",
@@ -159,14 +159,16 @@ export async function crearVentaMostrador(datos, usuario) {
       await evaluarAlertaStock(tx, { ...inv, stockActual: inv.stockActual - linea.cantidad });
     }
 
-    return tx.venta.findUnique({
-      where: { id: creada.id },
-      include: {
-        items: true,
-        sucursal: true,
-        vendedor: { select: { id: true, nombre: true } },
-      },
-    });
+    return creada.id;
+  }, { maxWait: 10000, timeout: 20000 });
+
+  const venta = await db.venta.findUnique({
+    where: { id: ventaId },
+    include: {
+      items: true,
+      sucursal: true,
+      vendedor: { select: { id: true, nombre: true } },
+    },
   });
 
   await registrarActividad({
@@ -183,7 +185,7 @@ export async function crearVentaMostrador(datos, usuario) {
 
 // Confirma una reserva: crea la venta y descuenta stockActual y stockReservado.
 export async function confirmarReserva(reservaId, metodoPago, usuario) {
-  const venta = await db.$transaction(async (tx) => {
+  const ventaId = await db.$transaction(async (tx) => {
     const reserva = await tx.reserva.findUnique({
       where: { id: reservaId },
       include: { items: true, sucursal: true },
@@ -281,15 +283,17 @@ export async function confirmarReserva(reservaId, metodoPago, usuario) {
       data: { estado: EstadoReserva.COMPLETADA, completadaEn: new Date() },
     });
 
-    return tx.venta.findUnique({
-      where: { id: creada.id },
-      include: {
-        items: true,
-        sucursal: true,
-        vendedor: { select: { id: true, nombre: true } },
-        reserva: true,
-      },
-    });
+    return creada.id;
+  }, { maxWait: 10000, timeout: 20000 });
+
+  const venta = await db.venta.findUnique({
+    where: { id: ventaId },
+    include: {
+      items: true,
+      sucursal: true,
+      vendedor: { select: { id: true, nombre: true } },
+      reserva: true,
+    },
   });
 
   await registrarActividad({

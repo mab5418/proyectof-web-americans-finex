@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo, CampoArea } from "@/components/ui/campo";
@@ -97,7 +97,32 @@ function erroresDeServidor(err) {
   );
 }
 
-export function ProductoForm({ categorias: categoriasIniciales = [], sucursales = [], producto = null }) {
+// Envoltorio con `key`: cada producto (o el alta de uno nuevo) monta un
+// formulario distinto. Así no se reutiliza el estado del registro anterior
+// cuando Next.js navega entre /admin/productos/nuevo y /admin/productos/[id]/editar.
+// La generación extra fuerza un remontaje si el navegador restaura la página
+// desde su caché de retroceso/avance (bfcache).
+export function ProductoForm(props) {
+  const [generacion, setGeneracion] = useState(0);
+
+  useEffect(() => {
+    function alMostrar(evento) {
+      if (evento.persisted) setGeneracion((actual) => actual + 1);
+    }
+
+    window.addEventListener("pageshow", alMostrar);
+    return () => window.removeEventListener("pageshow", alMostrar);
+  }, []);
+
+  return (
+    <FormularioProducto
+      key={`${props.producto?.id ?? "nuevo"}-${generacion}`}
+      {...props}
+    />
+  );
+}
+
+function FormularioProducto({ categorias: categoriasIniciales = [], sucursales = [], producto = null }) {
   const router = useRouter();
   const [datos, setDatos] = useState(() => datosIniciales(producto));
   const [categorias, setCategorias] = useState(categoriasIniciales);
@@ -189,6 +214,12 @@ export function ProductoForm({ categorias: categoriasIniciales = [], sucursales 
         router.refresh();
       } else {
         const respuesta = await api.crear("/admin/productos", cuerpo);
+        // Limpia el formulario antes de salir para que un nuevo alta nunca
+        // herede los valores del producto recién creado.
+        setDatos(datosIniciales(null));
+        setErrores({});
+        setError(null);
+        setNuevaCategoria("");
         router.push(`/admin/productos/${respuesta.data.id}/editar`);
       }
     } catch (err) {

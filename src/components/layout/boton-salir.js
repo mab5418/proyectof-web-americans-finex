@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { api } from "@/lib/api-client";
+import { api, esErrorApi } from "@/lib/api-client";
 
 // Cierre de sesión desde los paneles: elimina la sesión en el servidor y
 // navega al login.
@@ -19,12 +19,18 @@ export function BotonSalir({ className = "" }) {
 
     try {
       await api.crear("/auth/logout");
-      router.push("/login");
-      router.refresh();
-    } catch {
-      setError("No se pudo cerrar la sesión.");
-      setSaliendo(false);
+    } catch (err) {
+      // 401 significa que la sesión ya no existe en el servidor: el cierre
+      // local debe completarse igualmente.
+      if (!(esErrorApi(err) && err.estado === 401)) {
+        setError("No se pudo cerrar la sesión.");
+        setSaliendo(false);
+        return;
+      }
     }
+
+    router.replace("/login");
+    router.refresh();
   }
 
   return (
@@ -33,6 +39,9 @@ export function BotonSalir({ className = "" }) {
         type="button"
         onClick={salir}
         disabled={saliendo}
+        data-sidebar-signout
+        aria-label={saliendo ? "Saliendo" : "Cerrar sesión"}
+        title={saliendo ? "Saliendo" : "Cerrar sesión"}
         className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-acero/15 px-4 text-sm font-medium text-acero transition-colors hover:border-rojo/40 hover:bg-rojo/5 hover:text-rojo disabled:opacity-50"
       >
         <svg
@@ -48,7 +57,7 @@ export function BotonSalir({ className = "" }) {
           <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
           <path d="M10 8l-4 4 4 4M6 12h11" />
         </svg>
-        {saliendo ? "Saliendo…" : "Cerrar sesión"}
+        <span data-sidebar-label>{saliendo ? "Saliendo…" : "Cerrar sesión"}</span>
       </button>
       {error ? (
         <p role="alert" className="mt-2 text-center text-xs font-medium text-rojo">

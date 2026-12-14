@@ -13,15 +13,36 @@
   --marca-acero: #0f172a;
   --marca-verde: #16a34a;
 
-  --background: var(--marca-blanco);
-  --foreground: var(--marca-acero);
+  --fondo-app: var(--marca-azul);
+  --fondo-lateral: var(--marca-azul);
+  --superficie: var(--marca-arena);
+  --superficie-elevada: var(--marca-blanco);
+  --superficie-indicador: var(--marca-blanco);
+  --fondo-icono: var(--marca-arena);
+  --texto-icono: var(--marca-azul);
+  --texto-principal: var(--marca-acero);
+  --texto-lateral: var(--marca-blanco);
+  --background: var(--fondo-app);
+  --foreground: var(--texto-principal);
+}
+
+:root[data-theme="oscuro"] {
+  --fondo-app: #0b1220;
+  --fondo-lateral: var(--marca-acero);
+  --superficie: #172033;
+  --superficie-elevada: #1e293b;
+  --superficie-indicador: var(--marca-arena);
+  --fondo-icono: var(--marca-azul);
+  --texto-icono: var(--marca-blanco);
+  --texto-principal: var(--marca-blanco);
+  --texto-lateral: var(--marca-blanco);
 }
 
 @theme inline {
   --color-azul: var(--marca-azul);
-  --color-arena: var(--marca-arena);
+  --color-arena: var(--superficie);
   --color-rojo: var(--marca-rojo);
-  --color-acero: var(--marca-acero);
+  --color-acero: var(--texto-principal);
   --color-verde: var(--marca-verde);
   --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
@@ -35,6 +56,69 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  transition:
+    background-color 260ms ease,
+    color 260ms ease;
+}
+
+.fondo-corporativo {
+  background-color: var(--fondo-app);
+  transition: background-color 260ms ease;
+}
+
+.fondo-lateral {
+  background-color: var(--fondo-lateral);
+  color: var(--texto-lateral);
+  transition:
+    background-color 260ms ease,
+    color 260ms ease;
+}
+
+main,
+header,
+footer,
+[data-theme-surface] {
+  transition:
+    background-color 260ms ease,
+    color 260ms ease,
+    border-color 260ms ease;
+}
+
+.scrollbar-sidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-theme="oscuro"] .bg-acero {
+  background-color: var(--marca-acero);
+}
+
+:root[data-theme="oscuro"] [class~="bg-acero/50"] {
+  background-color: color-mix(in srgb, var(--marca-acero) 50%, transparent);
+}
+
+:root[data-theme="oscuro"] [class~="bg-white"] {
+  background-color: var(--superficie-elevada);
+}
+
+:root[data-theme="oscuro"] [class~="bg-white/90"] {
+  background-color: color-mix(in srgb, var(--superficie-elevada) 90%, transparent);
+}
+
+:root[data-theme="oscuro"] [class~="bg-white/10"] {
+  background-color: color-mix(in srgb, var(--marca-blanco) 10%, transparent);
+}
+
+:root[data-theme="oscuro"] [class~="bg-white/5"] {
+  background-color: color-mix(in srgb, var(--marca-blanco) 5%, transparent);
+}
+
+:root[data-theme="oscuro"] [class~="text-arena"] {
+  color: var(--marca-arena);
 }
 
 h1,
@@ -59,6 +143,15 @@ h3 {
   margin-inline: auto;
   max-width: 80rem;
   padding-inline: 1rem;
+}
+
+.carrusel-testimonios {
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.carrusel-testimonios::-webkit-scrollbar {
+  display: none;
 }
 
 @media (min-width: 640px) {

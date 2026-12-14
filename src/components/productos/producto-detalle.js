@@ -7,8 +7,6 @@ import { useState } from "react";
 import { useReserva } from "@/components/reserva/reserva-provider";
 import { Boton } from "@/components/ui/boton";
 import { aTexto } from "@/lib/dinero";
-import { precioAplicable } from "@/lib/precios";
-import { enlaceWhatsApp } from "@/lib/whatsapp";
 
 function MarcadorImagen() {
   return (
@@ -29,7 +27,7 @@ function MarcadorImagen() {
   );
 }
 
-export function ProductoDetalle({ producto }) {
+export function ProductoDetalle({ producto, sucursalConsulta }) {
   const [cantidad, setCantidad] = useState(1);
   const [imagenActiva, setImagenActiva] = useState(0);
   const [agregado, setAgregado] = useState(false);
@@ -38,21 +36,28 @@ export function ProductoDetalle({ producto }) {
   const imagenes = producto.imagenes ?? [];
   const imagen = imagenes[imagenActiva] ?? producto.imagenPrincipal;
 
-  // Cálculo de visualización. El servidor vuelve a calcularlo al reservar.
-  const { tipoPrecio, precioUnitario } = precioAplicable({
-    cantidad,
-    precioMenor: producto.precioMenor,
-    precioMayor: producto.precioMayor,
-    cantidadMinimaMayor: producto.cantidadMinimaMayor,
-  });
-
   const inventarios = producto.inventarios ?? [];
-  const disponible = inventarios.some((inventario) => inventario.stockDisponible > 0);
+  const inventarioConsulta = sucursalConsulta
+    ? inventarios.find((inventario) => inventario.sucursal?.slug === sucursalConsulta)
+    : null;
+
+  // Límite de cantidad: la sucursal consultada si tiene stock; si no, la
+  // mayor disponibilidad entre las sucursales activas.
+  const stockMaximo = inventarioConsulta
+    ? inventarioConsulta.stockDisponible
+    : Math.max(0, ...inventarios.map((inventario) => inventario.stockDisponible));
+  const disponible = stockMaximo > 0;
+
+  const sucursalPreferidaId =
+    inventarioConsulta?.stockDisponible > 0
+      ? inventarioConsulta.sucursalId
+      : (inventarios.find((inventario) => inventario.stockDisponible > 0)?.sucursalId ?? null);
 
   function cambiarCantidad(valor) {
     const siguiente = Math.trunc(Number(valor));
+    const maximo = Math.max(1, stockMaximo);
     setCantidad(
-      Math.min(999, Math.max(1, Number.isFinite(siguiente) && siguiente > 0 ? siguiente : 1)),
+      Math.min(maximo, Math.max(1, Number.isFinite(siguiente) && siguiente > 0 ? siguiente : 1)),
     );
     setAgregado(false);
   }
@@ -63,21 +68,15 @@ export function ProductoDetalle({ producto }) {
       slug: producto.slug,
       nombre: producto.nombre,
       sku: producto.sku,
-      precioMenor: producto.precioMenor,
-      precioMayor: producto.precioMayor,
-      cantidadMinimaMayor: producto.cantidadMinimaMayor,
+      precio: producto.precio,
       unidadMedida: producto.unidadMedida,
       imagen: producto.imagenPrincipal?.secureUrl ?? null,
       cantidad,
+      stockMaximo,
+      sucursalPreferidaId,
     });
     setAgregado(true);
   }
-
-  const consulta = enlaceWhatsApp(
-    `Hola AMERICANS FINEX, quiero consultar por el producto ${producto.nombre}${
-      producto.sku ? ` (SKU ${producto.sku})` : ""
-    }.`,
-  );
 
   return (
     <div className="grid gap-10 lg:grid-cols-2">
@@ -145,23 +144,18 @@ export function ProductoDetalle({ producto }) {
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-acero sm:text-4xl">
           {producto.nombre}
         </h1>
-        {producto.sku ? (
-          <p className="mt-1 text-xs text-acero/50">SKU: {producto.sku}</p>
-        ) : null}
+        <p className="mt-1 text-xs text-acero/50">
+          {producto.sku ? `Código: ${producto.sku}` : "Sin código"}
+          {producto.procedencia ? ` · Procedencia: ${producto.procedencia}` : ""}
+        </p>
 
         <div className="mt-6 rounded-3xl border border-acero/10 bg-arena/30 p-5">
-          <p className="text-3xl font-semibold text-acero">Bs {aTexto(precioUnitario)}</p>
-
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-white px-2.5 py-1 font-medium text-azul">
-              {tipoPrecio === "MAYOR" ? "Precio por mayor" : "Precio por menor"}
+          <p className="text-3xl font-semibold text-acero">
+            Bs {aTexto(producto.precio)}
+            <span className="ml-2 text-sm font-normal text-acero/50">
+              por {producto.unidadMedida ?? "unidad"}
             </span>
-            {cantidad < producto.cantidadMinimaMayor ? (
-              <span className="text-acero/55">
-                Desde {producto.cantidadMinimaMayor} unidades: Bs {aTexto(producto.precioMayor)}
-              </span>
-            ) : null}
-          </div>
+          </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <div className="inline-flex h-11 items-center rounded-full border border-acero/15 bg-white">
@@ -177,18 +171,19 @@ export function ProductoDetalle({ producto }) {
               <input
                 type="number"
                 min="1"
-                max="999"
+                max={Math.max(1, stockMaximo)}
                 inputMode="numeric"
                 value={cantidad}
                 onChange={(evento) => cambiarCantidad(evento.target.value)}
                 aria-label="Cantidad"
-                className="h-full w-12 border-x border-acero/10 bg-transparent text-center text-sm text-acero outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="h-full w-14 border-x border-acero/10 bg-transparent text-center text-sm text-acero outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
               <button
                 type="button"
                 onClick={() => cambiarCantidad(cantidad + 1)}
+                disabled={cantidad >= stockMaximo}
                 aria-label="Añadir una unidad"
-                className="grid h-full w-10 place-items-center rounded-r-full text-lg text-acero transition-colors hover:bg-arena/60"
+                className="grid h-full w-10 place-items-center rounded-r-full text-lg text-acero transition-colors hover:bg-arena/60 disabled:opacity-30"
               >
                 +
               </button>
@@ -198,6 +193,12 @@ export function ProductoDetalle({ producto }) {
               Agregar a mi reserva
             </Boton>
           </div>
+
+          {!disponible ? (
+            <p role="status" className="mt-3 text-sm font-medium text-rojo">
+              Sin stock disponible por ahora. Consulta en sucursal o vuelve más tarde.
+            </p>
+          ) : null}
 
           {agregado ? (
             <p role="status" className="mt-3 text-sm font-medium text-verde">
@@ -219,7 +220,9 @@ export function ProductoDetalle({ producto }) {
                     aria-hidden="true"
                   />
                   {inventario.sucursal?.nombre ?? "Sucursal"}:{" "}
-                  {inventario.stockDisponible > 0 ? "disponible" : "sin stock"}
+                  {inventario.stockDisponible > 0
+                    ? `${inventario.stockDisponible} disponible(s)`
+                    : "sin stock"}
                 </p>
               ))}
             </div>
@@ -235,27 +238,10 @@ export function ProductoDetalle({ producto }) {
           </div>
         ) : null}
 
-        <a
-          href={consulta}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-verde transition-colors hover:text-verde/80 hover:underline"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="size-4"
-            aria-hidden="true"
-          >
-            <path d="M21 11.5a8 8 0 0 1-8 8H4l2.3-3.1A8 8 0 1 1 21 11.5Z" />
-            <path d="M9 8.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4.2 4.2 0 0 1-1.8-1.8l.8-1-1-2L9 8.5Z" />
-          </svg>
-          Consultar por WhatsApp
-        </a>
+        <p className="mt-6 text-xs leading-relaxed text-acero/45">
+          El botón de WhatsApp para consultar se habilita cuando la reserva esté confirmada o
+          en seguimiento.
+        </p>
       </div>
     </div>
   );

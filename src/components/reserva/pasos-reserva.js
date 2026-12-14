@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
@@ -13,7 +13,7 @@ const PASOS = ["Carrito", "Datos", "Confirmación"];
 
 // Asistente de reserva en tres pasos. El estado del carrito vive en
 // reserva-provider.js (persistido en localStorage).
-export function PasosReserva({ sucursales = [] }) {
+export function PasosReserva({ sucursales = [], disponibilidad = {} }) {
   const { items, cargado } = useReserva();
   const [paso, setPaso] = useState(0);
   const [datos, setDatos] = useState({
@@ -22,6 +22,38 @@ export function PasosReserva({ sucursales = [] }) {
     sucursalId: "",
     notas: "",
   });
+
+  // Sucursal sugerida: la consultada en el producto si cubre toda la reserva,
+  // o la primera que tenga stock suficiente. Se calcula sin efectos: si el
+  // usuario aún no eligió, se usa como valor efectivo del formulario.
+  const sucursalSugerida = useMemo(() => {
+    if (items.length === 0) return "";
+
+    const stockEn = (productoId, sucursalId) =>
+      (disponibilidad[productoId] ?? []).find((fila) => fila.sucursalId === sucursalId)
+        ?.stockDisponible ?? 0;
+
+    const cubrenTodo = sucursales.filter((sucursal) =>
+      items.every((item) => stockEn(item.productoId, sucursal.id) >= item.cantidad),
+    );
+
+    const preferida = items.find((item) => item.sucursalPreferidaId)?.sucursalPreferidaId;
+
+    const elegida =
+      cubrenTodo.find((sucursal) => sucursal.id === preferida) ??
+      cubrenTodo[0] ??
+      sucursales.find((sucursal) => sucursal.id === preferida) ??
+      sucursales.find((sucursal) =>
+        items.some((item) => stockEn(item.productoId, sucursal.id) > 0),
+      ) ??
+      null;
+
+    return elegida?.id ?? "";
+  }, [items, disponibilidad, sucursales]);
+
+  const datosEfectivos = datos.sucursalId
+    ? datos
+    : { ...datos, sucursalId: sucursalSugerida };
 
   if (!cargado) {
     return (
@@ -43,7 +75,9 @@ export function PasosReserva({ sucursales = [] }) {
     );
   }
 
-  const sucursalSeleccionada = sucursales.find((sucursal) => sucursal.id === datos.sucursalId);
+  const sucursalSeleccionada = sucursales.find(
+    (sucursal) => sucursal.id === datosEfectivos.sucursalId,
+  );
 
   return (
     <div>
@@ -62,32 +96,48 @@ export function PasosReserva({ sucursales = [] }) {
               className="flex items-center gap-2"
             >
               <span
-                className={`grid size-7 place-items-center rounded-full ${
+                className={`grid size-7 place-items-center rounded-full transition-all duration-500 ease-out ${
                   actual
-                    ? "bg-azul text-white"
+                    ? "scale-110 bg-azul text-white shadow-md shadow-azul/25"
                     : completado
                       ? "bg-azul/15 text-azul"
                       : "bg-arena text-acero/50"
                 }`}
               >
-                {indice + 1}
+                {completado ? "✓" : indice + 1}
               </span>
-              <span className={actual ? "text-acero" : "text-acero/50"}>{etiqueta}</span>
+              <span
+                className={`transition-colors duration-500 ${
+                  actual ? "font-semibold text-acero" : "text-acero/50"
+                }`}
+              >
+                {etiqueta}
+              </span>
               {indice < PASOS.length - 1 ? (
-                <span className="h-px w-6 bg-acero/15" aria-hidden="true" />
+                <span
+                  className="relative h-0.5 w-6 overflow-hidden rounded-full bg-acero/15 sm:w-10"
+                  aria-hidden="true"
+                >
+                  <span
+                    className={`absolute inset-0 origin-left rounded-full bg-azul transition-transform duration-500 ease-out ${
+                      indice < paso ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </span>
               ) : null}
             </li>
           );
         })}
       </ol>
 
-      <div className="mt-8">
+      <div className="mt-8 transition-opacity duration-300">
         {paso === 0 ? <PasoCarrito onContinuar={() => setPaso(1)} /> : null}
 
         {paso === 1 ? (
           <PasoDatos
             sucursales={sucursales}
-            datos={datos}
+            disponibilidad={disponibilidad}
+            datos={datosEfectivos}
             onCambiar={setDatos}
             onAtras={() => setPaso(0)}
             onContinuar={() => setPaso(2)}
@@ -96,7 +146,7 @@ export function PasosReserva({ sucursales = [] }) {
 
         {paso === 2 ? (
           <PasoConfirmacion
-            datos={datos}
+            datos={datosEfectivos}
             sucursal={sucursalSeleccionada}
             onAtras={() => setPaso(1)}
           />

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -10,6 +11,8 @@ import { api, esErrorApi } from "@/lib/api-client";
 import { aTexto, multiplicar, sumar } from "@/lib/dinero";
 import { MetodoPago } from "@/lib/constantes";
 import { precioAplicable } from "@/lib/precios";
+import { prepararAudioSonido, reproducirSonido } from "@/lib/sonidos";
+import { errorNombre, errorTelefono } from "@/lib/validaciones";
 
 const METODOS = [
   { valor: MetodoPago.EFECTIVO, etiqueta: "Efectivo" },
@@ -22,6 +25,28 @@ function stockEnSucursal(producto, sucursalId) {
   return inventario?.stockDisponible ?? 0;
 }
 
+function MarcadorProducto() {
+  return (
+    <div
+      className="grid size-14 shrink-0 place-items-center rounded-xl bg-arena/70 text-azul/40"
+      aria-hidden="true"
+    >
+      <svg
+        viewBox="0 0 48 48"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="size-7"
+      >
+        <path d="m21 7-13 13 14 14a2.5 2.5 0 0 0 3.5 0l9.5-9.5a2.5 2.5 0 0 0 0-3.5L21 7Z" />
+        <circle cx="14" cy="13" r="2" />
+      </svg>
+    </div>
+  );
+}
+
 // Venta directa de mostrador: descuenta stockActual de forma transaccional en
 // el servidor. Aquí solo se arma la venta y se envían productoId + cantidad.
 export function VentaMostrador({ productos = [], sucursal }) {
@@ -30,8 +55,10 @@ export function VentaMostrador({ productos = [], sucursal }) {
   const [lineas, setLineas] = useState([]);
   const [metodoPago, setMetodoPago] = useState(MetodoPago.EFECTIVO);
   const [cliente, setCliente] = useState({ nombre: "", telefono: "" });
+  const [errores, setErrores] = useState({});
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
+  const [aviso, setAviso] = useState(null);
 
   const filtrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -46,10 +73,9 @@ export function VentaMostrador({ productos = [], sucursal }) {
   const lineasCalculadas = useMemo(
     () =>
       lineas.map((linea) => {
-        const { tipoPrecio, precioUnitario } = precioAplicable(linea);
+        const { precioUnitario } = precioAplicable(linea.precio);
         return {
           ...linea,
-          tipoPrecio,
           precioUnitario,
           subtotal: multiplicar(precioUnitario, linea.cantidad),
         };
@@ -64,6 +90,12 @@ export function VentaMostrador({ productos = [], sucursal }) {
 
   function agregar(producto) {
     const stock = stockEnSucursal(producto, sucursal.id);
+    setAviso(null);
+
+    if (stock < 1) {
+      setAviso(`"${producto.nombre}" no tiene stock disponible en esta sucursal.`);
+      return;
+    }
 
     setLineas((actuales) => {
       const existente = actuales.find((linea) => linea.productoId === producto.id);
@@ -76,17 +108,13 @@ export function VentaMostrador({ productos = [], sucursal }) {
         );
       }
 
-      if (stock < 1) return actuales;
-
       return [
         ...actuales,
         {
           productoId: producto.id,
           nombre: producto.nombre,
           sku: producto.sku,
-          precioMenor: producto.precioMenor,
-          precioMayor: producto.precioMayor,
-          cantidadMinimaMayor: producto.cantidadMinimaMayor,
+          precio: producto.precio,
           cantidad: 1,
           stock,
         },
@@ -111,8 +139,42 @@ export function VentaMostrador({ productos = [], sucursal }) {
     setLineas((actuales) => actuales.filter((linea) => linea.productoId !== productoId));
   }
 
+  function cambiarCliente(clave, valor) {
+    setCliente((actual) => ({ ...actual, [clave]: valor }));
+
+    let mensaje;
+    if (clave === "nombre") mensaje = errorNombre(valor, { requerido: false });
+    if (clave === "telefono") mensaje = errorTelefono(valor, { requerido: false });
+
+    setErrores((actuales) => ({ ...actuales, [clave]: mensaje ?? undefined }));
+  }
+
+  function validar() {
+    const nuevos = {};
+
+    const nombre = errorNombre(cliente.nombre, { requerido: false });
+    if (nombre) nuevos.clienteNombre = nombre;
+
+    const telefono = errorTelefono(cliente.telefono, { requerido: false });
+    if (telefono) nuevos.clienteTelefono = telefono;
+
+    for (const linea of lineas) {
+      if (linea.cantidad > linea.stock) {
+        nuevos.lineas = `"${linea.nombre}" solo tiene ${linea.stock} disponible(s).`;
+        break;
+      }
+    }
+
+    if (lineas.length === 0) nuevos.lineas = "Agrega al menos un producto a la venta.";
+
+    setErrores(nuevos);
+    return Object.keys(nuevos).length === 0;
+  }
+
   async function registrarVenta() {
-    if (enviando || lineas.length === 0) return;
+    if (enviando) return;
+    prepararAudioSonido();
+    if (!validar()) return;
 
     setEnviando(true);
     setError(null);
@@ -128,9 +190,20 @@ export function VentaMostrador({ productos = [], sucursal }) {
         })),
       });
 
+      reproducirSonido("exito");
+      router.refresh();
       router.push(`/vendedor/ventas/${respuesta.data.id}/comprobante`);
     } catch (err) {
-      setError(esErrorApi(err) ? err.mensaje : "No se pudo registrar la venta.");
+      const mensaje = esErrorApi(err)
+        ? err.mensaje
+        : "No se pudo registrar la venta. Inténtalo de nuevo.";
+      const detalles =
+        esErrorApi(err) && Array.isArray(err.detalles)
+          ? err.detalles.map((detalle) => detalle.mensaje).join(" ")
+          : "";
+      setError(detalles ? `${mensaje} ${detalles}` : mensaje);
+    } finally {
+      // El estado de carga siempre se libera, tanto en éxito como en error.
       setEnviando(false);
     }
   }
@@ -154,11 +227,17 @@ export function VentaMostrador({ productos = [], sucursal }) {
             nombre="busqueda"
             id="busqueda-mostrador"
             tipo="search"
-            placeholder="Nombre o SKU"
+            placeholder="Nombre o código"
             value={busqueda}
             onChange={(evento) => setBusqueda(evento.target.value)}
           />
         </div>
+
+        {aviso ? (
+          <p role="alert" className="mt-4 rounded-2xl bg-rojo/5 px-4 py-3 text-sm text-rojo">
+            {aviso}
+          </p>
+        ) : null}
 
         {filtrados.length === 0 ? (
           <EstadoVacio
@@ -170,22 +249,47 @@ export function VentaMostrador({ productos = [], sucursal }) {
           <ul className="mt-5 grid gap-3 sm:grid-cols-2">
             {filtrados.map((producto) => {
               const stock = stockEnSucursal(producto, sucursal.id);
+              const imagen = producto.imagenPrincipal;
 
               return (
                 <li
                   key={producto.id}
                   className="flex flex-col rounded-2xl border border-acero/10 bg-white p-4"
                 >
-                  <p className="text-sm font-semibold leading-snug text-acero">
-                    {producto.nombre}
-                  </p>
-                  <p className="mt-0.5 text-xs text-acero/50">
-                    {producto.sku ? `SKU ${producto.sku} · ` : ""}
-                    Stock disponible: {stock}
-                  </p>
+                  <div className="flex items-start gap-3">
+                    {imagen?.secureUrl ? (
+                      <Image
+                        src={imagen.secureUrl}
+                        alt={imagen.textoAlternativo || producto.nombre}
+                        width={56}
+                        height={56}
+                        loading="lazy"
+                        className="size-14 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <MarcadorProducto />
+                    )}
+
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold leading-snug text-acero">
+                        {producto.nombre}
+                      </p>
+                      <p className="mt-0.5 text-xs text-acero/50">
+                        {producto.sku ? `Código ${producto.sku} · ` : ""}
+                        Stock disponible: {stock}
+                      </p>
+                      {stock < 1 ? (
+                        <p className="mt-1 text-xs font-medium text-rojo">Sin stock</p>
+                      ) : null}
+                    </div>
+                  </div>
+
                   <div className="mt-auto flex items-center justify-between gap-2 pt-3">
                     <span className="text-sm font-semibold text-acero">
-                      Bs {aTexto(producto.precioMenor)}
+                      Bs {aTexto(producto.precio)}
+                      <span className="ml-1 text-xs font-normal text-acero/50">
+                        / {producto.unidadMedida ?? "unidad"}
+                      </span>
                     </span>
                     <Boton
                       tamano="sm"
@@ -230,9 +334,13 @@ export function VentaMostrador({ productos = [], sucursal }) {
                   </button>
                 </div>
                 <p className="text-xs text-acero/55">
-                  Bs {aTexto(linea.precioUnitario)} c/u
-                  {linea.tipoPrecio === "MAYOR" ? " · mayorista" : ""}
+                  Bs {aTexto(linea.precioUnitario)} c/u · stock {linea.stock}
                 </p>
+                {linea.cantidad >= linea.stock ? (
+                  <p className="mt-1 text-[11px] font-medium text-amber-700">
+                    Llegaste al máximo disponible en esta sucursal.
+                  </p>
+                ) : null}
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <div className="inline-flex h-8 items-center rounded-full border border-acero/15 bg-white">
                     <button
@@ -244,7 +352,18 @@ export function VentaMostrador({ productos = [], sucursal }) {
                     >
                       −
                     </button>
-                    <span className="w-8 text-center text-xs text-acero">{linea.cantidad}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max={linea.stock}
+                      inputMode="numeric"
+                      value={linea.cantidad}
+                      onChange={(evento) =>
+                        cambiarCantidad(linea.productoId, evento.target.value)
+                      }
+                      aria-label={`Cantidad de ${linea.nombre}`}
+                      className="h-full w-10 border-x border-acero/10 bg-transparent text-center text-xs text-acero outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
                     <button
                       type="button"
                       onClick={() => cambiarCantidad(linea.productoId, linea.cantidad + 1)}
@@ -293,7 +412,9 @@ export function VentaMostrador({ productos = [], sucursal }) {
             nombre="clienteNombre"
             id="venta-cliente"
             value={cliente.nombre}
-            onChange={(evento) => setCliente({ ...cliente, nombre: evento.target.value })}
+            onChange={(evento) => cambiarCliente("nombre", evento.target.value)}
+            error={errores.clienteNombre}
+            ayuda="Solo letras y espacios."
             maxLength={120}
           />
 
@@ -302,11 +423,19 @@ export function VentaMostrador({ productos = [], sucursal }) {
             nombre="clienteTelefono"
             id="venta-telefono"
             tipo="tel"
-            inputMode="tel"
+            inputMode="numeric"
             value={cliente.telefono}
-            onChange={(evento) => setCliente({ ...cliente, telefono: evento.target.value })}
-            maxLength={30}
+            onChange={(evento) => cambiarCliente("telefono", evento.target.value)}
+            error={errores.clienteTelefono}
+            ayuda="Solo números (7 a 15 dígitos)."
+            maxLength={15}
           />
+
+          {errores.lineas ? (
+            <p role="alert" className="text-xs font-medium text-rojo">
+              {errores.lineas}
+            </p>
+          ) : null}
         </div>
 
         {error ? (

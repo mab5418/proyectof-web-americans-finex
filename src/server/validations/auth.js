@@ -2,14 +2,21 @@
 
 import { z } from "zod";
 
+import {
+  campoContrasena,
+  campoEmail,
+  campoNombre,
+  campoTelefonoOpcional,
+} from "./comunes.js";
+
 export const esquemaLogin = z.object({
-  email: z.email("Correo inválido."),
+  email: campoEmail(),
   contrasena: z.string().min(1, "La contraseña es obligatoria."),
 });
 
 export const esquemaRegistro = z.object({
   token: z.string().min(1, "La invitación es obligatoria."),
-  nombre: z.string().min(2, "El nombre es obligatorio.").max(120),
-  contrasena: z.string().min(8, "La contraseña debe tener al menos 8 caracteres.").max(200),
-  telefono: z.string().max(30).optional().nullable(),
+  nombre: campoNombre(),
+  contrasena: campoContrasena(),
+  telefono: campoTelefonoOpcional(),
 });

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Boton } from "@/components/ui/boton";
 import { api, esErrorApi } from "@/lib/api-client";
 import { EstadoReserva, MetodoPago } from "@/lib/constantes";
+import { prepararAudioSonido, reproducirSonido } from "@/lib/sonidos";
 
 const METODOS = [
   { valor: MetodoPago.EFECTIVO, etiqueta: "Efectivo" },
@@ -32,6 +33,7 @@ export function AccionesReserva({ reserva }) {
   if (!activa) return null;
 
   async function cambiarEstado(estado, motivoCancelacion) {
+    prepararAudioSonido();
     setCargando(estado);
     setError(null);
 
@@ -40,6 +42,7 @@ export function AccionesReserva({ reserva }) {
         estado,
         ...(motivoCancelacion ? { motivoCancelacion } : {}),
       });
+      reproducirSonido("confirmacion");
       setCancelando(false);
       setMotivo("");
       router.refresh();
@@ -51,6 +54,7 @@ export function AccionesReserva({ reserva }) {
   }
 
   async function confirmarVenta() {
+    prepararAudioSonido();
     setCargando("venta");
     setError(null);
 
@@ -59,9 +63,11 @@ export function AccionesReserva({ reserva }) {
         reservaId: reserva.id,
         metodoPago,
       });
+      reproducirSonido("exito");
       router.push(`/vendedor/ventas/${respuesta.data.id}/comprobante`);
     } catch (err) {
       setError(esErrorApi(err) ? err.mensaje : "No se pudo confirmar la venta.");
+    } finally {
       setCargando(null);
     }
   }

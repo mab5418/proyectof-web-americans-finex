@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { BotonSalir } from "@/components/layout/boton-salir";
 import { Logo } from "@/components/layout/logo";
 import { PanelNavegacion } from "@/components/layout/panel-navegacion";
+import { ControlSonido } from "@/components/ui/control-sonido";
 import { IndicadorCarga } from "@/components/ui/indicador-carga";
 import { metadatosPagina } from "@/lib/seo";
 import { requerirVendedorEnPagina } from "@/server/auth/permisos";
@@ -102,6 +103,7 @@ async function PanelVendedor({ children }) {
           </p>
 
           <span className="text-sm text-acero/60">{usuario.nombre}</span>
+          <ControlSonido />
         </header>
 
         <main className="flex-1 p-4 print:p-0 sm:p-6 lg:p-8">{children}</main>

@@ -77,10 +77,7 @@ export function Comprobante({ venta }) {
                 <td className="py-2 pr-2">
                   <span className="block font-medium text-acero">{item.productoNombre}</span>
                   {item.sku ? (
-                    <span className="text-xs text-acero/45">SKU {item.sku}</span>
-                  ) : null}
-                  {item.tipoPrecio === "MAYOR" ? (
-                    <span className="text-xs text-azul"> · precio mayorista</span>
+                    <span className="text-xs text-acero/45">Código {item.sku}</span>
                   ) : null}
                 </td>
                 <td className="py-2 text-center">{item.cantidad}</td>

@@ -1,29 +1,17 @@
-// Regla de precios por línea de producto.
+// Precio único del producto.
 //
-// Regla de negocio 1 del plan:
-//   - Si cantidad >= producto.cantidadMinimaMayor -> se aplica precioMayor.
-//   - En caso contrario -> se aplica precioMenor.
-// El interruptor Por Menor / Por Mayor de la interfaz SOLO cambia la
-// visualización; el servidor siempre recalcula aquí el precio real.
+// Cada producto tiene un solo precio. El servidor siempre recalcula el precio
+// y los totales con este valor; nunca acepta totales enviados por el navegador.
 
 import { dinero, multiplicar } from "./dinero.js";
 import { TipoPrecio } from "./constantes.js";
 
-// Devuelve el tipo de precio y el precio unitario aplicable a una cantidad.
-export function precioAplicable({ cantidad, precioMenor, precioMayor, cantidadMinimaMayor }) {
-  const unidades = Number(cantidad);
-  const minimoMayor = Number(cantidadMinimaMayor ?? 1);
-
-  if (minimoMayor > 0 && unidades >= minimoMayor) {
-    return {
-      tipoPrecio: TipoPrecio.MAYOR,
-      precioUnitario: dinero(precioMayor),
-    };
-  }
-
+// Devuelve el precio unitario del producto y el tipo histórico (siempre MENOR)
+// que conservan las líneas de reservas y ventas ya registradas.
+export function precioAplicable(precio) {
   return {
     tipoPrecio: TipoPrecio.MENOR,
-    precioUnitario: dinero(precioMenor),
+    precioUnitario: dinero(precio ?? 0),
   };
 }
 

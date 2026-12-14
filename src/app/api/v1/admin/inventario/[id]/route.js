@@ -3,7 +3,7 @@ import { ok } from "@/server/api/respuestas.js";
 import { leerJson, verificarOrigen, detallesDeZod } from "@/server/api/seguridad.js";
 import { adminRequerido } from "@/server/auth/permisos.js";
 import { esquemaAjusteInventario } from "@/server/validations/admin.js";
-import { obtenerInventarioPorId, serializarInventario, ajustarStock } from "@/server/services/inventario.service.js";
+import { obtenerInventarioPorId, serializarInventario, ajustarStockMinimo } from "@/server/services/inventario.service.js";
 
 export const GET = controlador(async (request, { params }) => {
   await adminRequerido(request);
@@ -22,5 +22,5 @@ export const PATCH = controlador(async (request, { params }) => {
     throw new ErrorApi("VALIDACION", "Datos del ajuste inválidos.", 400, detallesDeZod(validado));
   }
 
-  return ok(serializarInventario(await ajustarStock(id, validado.data, usuario)));
+  return ok(serializarInventario(await ajustarStockMinimo(id, validado.data, usuario)));
 });

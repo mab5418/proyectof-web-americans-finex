@@ -41,7 +41,6 @@ async function CatalogoConDatos({ searchParams }) {
     q: texto(parametros.q),
     categoria: texto(parametros.categoria),
     sucursal: texto(parametros.sucursal),
-    vista: parametros.vista === "mayor" ? "mayor" : "menor",
     pagina: Math.max(1, Number(parametros.pagina) || 1),
   };
 

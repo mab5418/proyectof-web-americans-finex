@@ -1,28 +1,38 @@
-// Validación de recursos administrativos (vendedores, sucursales e inventario).
+// Validación de recursos administrativos (vendedores, sucursales, categorías e
+// inventario).
 
 import { z } from "zod";
 import { RolUsuario, EstadoUsuario } from "../../lib/constantes.js";
+import { CIUDADES_BOLIVIA } from "../../lib/ciudades-bolivia.js";
+import {
+  campoContrasena,
+  campoEmail,
+  campoEntero,
+  campoNombre,
+  campoTelefono,
+  campoTelefonoOpcional,
+} from "./comunes.js";
 
 export const esquemaCrearVendedor = z.object({
-  nombre: z.string().min(2).max(120),
-  email: z.email("Correo inválido."),
-  telefono: z.string().max(30).optional().nullable(),
-  sucursalId: z.string().uuid("Sucursal inválida."),
-  contrasena: z.string().min(8, "La contraseña debe tener al menos 8 caracteres.").max(200).optional(),
+  nombre: campoNombre(),
+  email: campoEmail(),
+  telefono: campoTelefonoOpcional(),
+  sucursalId: z.string().uuid("Selecciona una sucursal válida."),
+  contrasena: campoContrasena().optional(),
 });
 
 export const esquemaActualizarVendedor = z.object({
-  nombre: z.string().min(2).max(120).optional(),
-  telefono: z.string().max(30).optional().nullable(),
-  sucursalId: z.string().uuid().optional(),
-  estado: z.enum([EstadoUsuario.ACTIVO, EstadoUsuario.DESACTIVADO]).optional(),
-  contrasena: z.string().min(8).max(200).optional(),
+  nombre: campoNombre().optional(),
+  telefono: campoTelefonoOpcional(),
+  sucursalId: z.string().uuid("Selecciona una sucursal válida.").optional(),
+  estado: z.enum([EstadoUsuario.ACTIVO, EstadoUsuario.DESACTIVADO], "Estado inválido.").optional(),
+  contrasena: campoContrasena().optional(),
 });
 
 export const esquemaCrearInvitacion = z.object({
-  email: z.email("Correo inválido."),
+  email: campoEmail(),
   rol: z.literal(RolUsuario.VENDEDOR),
-  sucursalId: z.string().uuid("Sucursal inválida."),
+  sucursalId: z.string().uuid("Selecciona una sucursal válida."),
 });
 
 export const esquemaHorario = z.object({
@@ -32,14 +42,32 @@ export const esquemaHorario = z.object({
   cerrado: z.boolean().default(false),
 });
 
+const ciudad = z.enum(CIUDADES_BOLIVIA, "Selecciona una ciudad de Bolivia de la lista.");
+
+const mapsUrl = z
+  .union([
+    z.literal(""),
+    z.null(),
+    z.string().url("Escribe un enlace válido (https://maps.google.com/...)."),
+  ])
+  .optional();
+
 export const esquemaCrearSucursal = z.object({
-  nombre: z.string().min(2).max(120),
+  nombre: z
+    .string({ error: "Escribe el nombre de la sucursal." })
+    .trim()
+    .min(3, "El nombre debe tener al menos 3 caracteres.")
+    .max(120, "El nombre no puede superar los 120 caracteres."),
   slug: z.string().min(1).max(120).optional(),
-  direccion: z.string().min(2).max(500),
-  ciudad: z.string().min(2).max(120),
-  telefono: z.string().min(1).max(30),
-  whatsapp: z.string().max(30).optional(),
-  mapsUrl: z.string().url().optional().nullable(),
+  direccion: z
+    .string({ error: "Escribe la dirección." })
+    .trim()
+    .min(5, "La dirección debe tener al menos 5 caracteres.")
+    .max(500, "La dirección no puede superar los 500 caracteres."),
+  ciudad,
+  telefono: campoTelefono(),
+  whatsapp: campoTelefonoOpcional(),
+  mapsUrl,
   latitud: z.coerce.number().min(-90).max(90).optional().nullable(),
   longitud: z.coerce.number().min(-180).max(180).optional().nullable(),
   horarios: z.array(esquemaHorario).optional(),
@@ -47,30 +75,46 @@ export const esquemaCrearSucursal = z.object({
 
 export const esquemaActualizarSucursal = z
   .object({
-    nombre: z.string().min(2).max(120).optional(),
-    direccion: z.string().min(2).max(500).optional(),
-    ciudad: z.string().min(2).max(120).optional(),
-    telefono: z.string().min(1).max(30).optional(),
-    whatsapp: z.string().max(30).optional(),
-    mapsUrl: z.string().url().optional().nullable(),
+    nombre: z.string().trim().min(3, "El nombre debe tener al menos 3 caracteres.").max(120).optional(),
+    direccion: z
+      .string()
+      .trim()
+      .min(5, "La dirección debe tener al menos 5 caracteres.")
+      .max(500)
+      .optional(),
+    ciudad: ciudad.optional(),
+    telefono: campoTelefono().optional(),
+    whatsapp: campoTelefonoOpcional(),
+    mapsUrl,
     latitud: z.coerce.number().min(-90).max(90).optional().nullable(),
     longitud: z.coerce.number().min(-180).max(180).optional().nullable(),
     activo: z.boolean().optional(),
+    forzar: z.boolean().optional(),
     horarios: z.array(esquemaHorario).optional(),
   })
   .superRefine((datos, ctx) => {
-    if (
-      datos.latitud !== undefined &&
-      datos.longitud === undefined
-    ) {
-      ctx.addIssue({ code: "custom", path: ["longitud"], message: "La longitud es necesaria junto a la latitud." });
+    if (datos.latitud !== undefined && datos.longitud === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["longitud"],
+        message: "La longitud es necesaria junto a la latitud.",
+      });
     }
   });
 
+// En inventario solo se permite editar el stock mínimo.
 export const esquemaAjusteInventario = z.object({
-  stockActual: z.coerce.number().int().nonnegative("El stock no puede ser negativo."),
-  stockMinimo: z.coerce.number().int().nonnegative().optional(),
-  motivo: z.string().max(500).optional().nullable(),
+  stockMinimo: campoEntero({ mensaje: "El stock mínimo debe ser un número entero." }),
+});
+
+export const esquemaCrearCategoria = z.object({
+  nombre: z
+    .string({ error: "Escribe el nombre de la categoría." })
+    .trim()
+    .min(2, "El nombre debe tener al menos 2 caracteres.")
+    .max(80, "El nombre no puede superar los 80 caracteres."),
+  descripcion: z.string().trim().max(300).optional().nullable(),
+  orden: z.coerce.number().int().min(0).optional(),
 });
 
 export const esquemaImagenProducto = z.object({

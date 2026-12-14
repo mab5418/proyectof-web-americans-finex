@@ -12,7 +12,6 @@ export function BuscadorProductos({ valor = "", filtros = {} }) {
     >
       {filtros.categoria ? <input type="hidden" name="categoria" value={filtros.categoria} /> : null}
       {filtros.sucursal ? <input type="hidden" name="sucursal" value={filtros.sucursal} /> : null}
-      {filtros.vista === "mayor" ? <input type="hidden" name="vista" value="mayor" /> : null}
 
       <div className="flex h-11 flex-1 items-center gap-2 rounded-full border border-acero/15 bg-white px-4 transition-colors focus-within:border-azul focus-within:ring-2 focus-within:ring-azul/20">
         <svg
@@ -35,7 +34,7 @@ export function BuscadorProductos({ valor = "", filtros = {} }) {
           name="q"
           type="search"
           defaultValue={valor}
-          placeholder="Buscar por nombre, SKU o descripción"
+          placeholder="Buscar por nombre, código o descripción"
           className="min-w-0 flex-1 bg-transparent text-sm text-acero outline-none placeholder:text-acero/40"
         />
       </div>

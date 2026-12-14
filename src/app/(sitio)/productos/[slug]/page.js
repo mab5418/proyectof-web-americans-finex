@@ -58,18 +58,23 @@ function EsqueletoDetalle() {
   );
 }
 
-export default function ProductoPage({ params }) {
+export default function ProductoPage({ params, searchParams }) {
   return (
     <div className="contenedor py-10 sm:py-14">
       <Suspense fallback={<EsqueletoDetalle />}>
-        <DetalleConDatos params={params} />
+        <DetalleConDatos params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function DetalleConDatos({ params }) {
+async function DetalleConDatos({ params, searchParams }) {
   const { slug } = await params;
+  const parametros = searchParams ? ((await searchParams) ?? {}) : {};
+  const sucursalConsulta =
+    typeof parametros.sucursal === "string" && parametros.sucursal.trim()
+      ? parametros.sucursal.trim()
+      : undefined;
 
   let producto;
   try {
@@ -79,5 +84,5 @@ async function DetalleConDatos({ params }) {
     throw error;
   }
 
-  return <ProductoDetalle producto={producto} />;
+  return <ProductoDetalle producto={producto} sucursalConsulta={sucursalConsulta} />;
 }

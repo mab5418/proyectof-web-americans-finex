@@ -6,6 +6,7 @@ import { requerirAdminEnPagina } from "@/server/auth/permisos";
 import { ErrorApi } from "@/server/api/errores";
 import { listarCategoriasActivas } from "@/server/services/categorias.service";
 import { obtenerProductoPorId } from "@/server/services/productos.service";
+import { listarSucursales } from "@/server/services/sucursales.service";
 
 export const metadata = metadatosPagina({
   titulo: "Editar producto",
@@ -25,7 +26,20 @@ export default async function EditarProductoPage({ params }) {
     throw error;
   }
 
-  const categorias = await listarCategoriasActivas();
+  const [categorias, sucursales] = await Promise.all([
+    listarCategoriasActivas(),
+    listarSucursales(),
+  ]);
 
-  return <ProductoForm producto={producto} categorias={categorias} />;
+  return (
+    <ProductoForm
+      producto={producto}
+      categorias={categorias}
+      sucursales={sucursales.map((sucursal) => ({
+        id: sucursal.id,
+        nombre: sucursal.nombre,
+        activo: sucursal.activo,
+      }))}
+    />
+  );
 }

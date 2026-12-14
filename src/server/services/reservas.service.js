@@ -24,9 +24,7 @@ function serializarItem(i) {
     productoNombre: i.productoNombre,
     sku: i.sku,
     cantidad: i.cantidad,
-    tipoPrecio: i.tipoPrecio,
     precioUnitario: Number(i.precioUnitario),
-    cantidadMinimaMayor: i.cantidadMinimaMayor,
     subtotal: Number(i.subtotal),
   };
 }
@@ -68,10 +66,9 @@ function serializarReservaPublica(r) {
     completadaEn: completa.completadaEn,
     canceladaEn: completa.canceladaEn,
     creadaEn: completa.creadaEn,
-    items: completa.items.map(({ productoNombre, cantidad, tipoPrecio, precioUnitario, subtotal }) => ({
+    items: completa.items.map(({ productoNombre, cantidad, precioUnitario, subtotal }) => ({
       productoNombre,
       cantidad,
-      tipoPrecio,
       precioUnitario,
       subtotal,
     })),
@@ -96,12 +93,7 @@ export async function crearReserva(datos) {
       const producto = porId.get(item.productoId);
       if (!producto) throw new ErrorApi("PRODUCTO_INVALIDO", "Uno de los productos no está disponible.", 400);
 
-      const { tipoPrecio, precioUnitario } = precioAplicable({
-        cantidad: item.cantidad,
-        precioMenor: producto.precioMenor,
-        precioMayor: producto.precioMayor,
-        cantidadMinimaMayor: producto.cantidadMinimaMayor,
-      });
+      const { tipoPrecio, precioUnitario } = precioAplicable(producto.precio);
 
       return {
         productoId: producto.id,
@@ -110,7 +102,6 @@ export async function crearReserva(datos) {
         cantidad: item.cantidad,
         tipoPrecio,
         precioUnitario,
-        cantidadMinimaMayor: producto.cantidadMinimaMayor,
         subtotal: dinero(precioUnitario).times(item.cantidad),
       };
     });
@@ -138,7 +129,6 @@ export async function crearReserva(datos) {
         cantidad: l.cantidad,
         tipoPrecio: l.tipoPrecio,
         precioUnitario: aTexto(l.precioUnitario),
-        cantidadMinimaMayor: l.cantidadMinimaMayor,
         subtotal: aTexto(l.subtotal),
       })),
     });

@@ -2,15 +2,15 @@
 
 // Carrito de la reserva: Context + Reducer con persistencia versionada en
 // localStorage. Guarda solo los datos necesarios para visualizar la reserva;
-// el servidor siempre recalcula precios y totales al confirmar.
+// el servidor siempre recalcula precios, totales y stock al confirmar.
 
 import { createContext, useContext, useEffect, useMemo, useReducer } from "react";
 
 import { multiplicar, sumar } from "@/lib/dinero";
 import { precioAplicable } from "@/lib/precios";
 
-const CLAVE_ALMACENAMIENTO = "americans-finex:reserva:v1";
-const VERSION_ALMACENAMIENTO = 1;
+const CLAVE_ALMACENAMIENTO = "americans-finex:reserva:v2";
+const VERSION_ALMACENAMIENTO = 2;
 const CANTIDAD_MAXIMA = 999;
 
 const ReservaContexto = createContext(null);
@@ -24,15 +24,19 @@ function esItemValido(item) {
     typeof item.nombre === "string" &&
     Number.isFinite(Number(item.cantidad)) &&
     Number(item.cantidad) > 0 &&
-    Number.isFinite(Number(item.precioMenor)) &&
-    Number.isFinite(Number(item.precioMayor))
+    Number.isFinite(Number(item.precio))
   );
 }
 
-function normalizarCantidad(valor) {
+function normalizarCantidad(valor, maximo = CANTIDAD_MAXIMA) {
   const cantidad = Math.trunc(Number(valor));
   if (!Number.isFinite(cantidad)) return 1;
-  return Math.min(CANTIDAD_MAXIMA, Math.max(1, cantidad));
+  return Math.min(Math.max(1, maximo), Math.max(1, cantidad));
+}
+
+function limiteDe(item) {
+  const stock = Number(item?.stockMaximo);
+  return Number.isFinite(stock) && stock > 0 ? Math.min(CANTIDAD_MAXIMA, stock) : CANTIDAD_MAXIMA;
 }
 
 function reducir(estado, accion) {
@@ -41,7 +45,10 @@ function reducir(estado, accion) {
       return { items: accion.items.filter(esItemValido), cargado: true };
 
     case "AGREGAR": {
-      const nuevo = { ...accion.item, cantidad: normalizarCantidad(accion.item.cantidad) };
+      const nuevo = {
+        ...accion.item,
+        cantidad: normalizarCantidad(accion.item.cantidad, limiteDe(accion.item)),
+      };
       const existente = estado.items.find((item) => item.productoId === nuevo.productoId);
 
       if (!existente) return { ...estado, items: [...estado.items, nuevo] };
@@ -53,7 +60,7 @@ function reducir(estado, accion) {
             ? {
                 ...item,
                 ...nuevo,
-                cantidad: normalizarCantidad(item.cantidad + nuevo.cantidad),
+                cantidad: normalizarCantidad(item.cantidad + nuevo.cantidad, limiteDe(nuevo)),
               }
             : item,
         ),
@@ -65,7 +72,10 @@ function reducir(estado, accion) {
         ...estado,
         items: estado.items.map((item) =>
           item.productoId === accion.productoId
-            ? { ...item, cantidad: normalizarCantidad(accion.cantidad) }
+            ? {
+                ...item,
+                cantidad: normalizarCantidad(accion.cantidad, limiteDe(item)),
+              }
             : item,
         ),
       };
@@ -119,7 +129,7 @@ export function ReservaProvider({ children }) {
 
   const valor = useMemo(() => {
     const items = estado.items.map((item) => {
-      const { tipoPrecio, precioUnitario } = precioAplicable(item);
+      const { tipoPrecio, precioUnitario } = precioAplicable(item.precio);
       return {
         ...item,
         tipoPrecio,

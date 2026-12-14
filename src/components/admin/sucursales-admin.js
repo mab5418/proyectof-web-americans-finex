@@ -5,8 +5,10 @@ import { useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
-import { api } from "@/lib/api-client";
+import { CIUDADES_BOLIVIA } from "@/lib/ciudades-bolivia";
+import { api, esErrorApi } from "@/lib/api-client";
 import { resumirHorarios } from "@/lib/fechas";
+import { errorTelefono } from "@/lib/validaciones";
 
 const DIAS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
@@ -41,19 +43,81 @@ function formularioInicial(sucursal) {
   };
 }
 
+function urlValida(valor) {
+  try {
+    const url = new URL(valor);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function validarFormulario(formulario) {
+  const errores = {};
+
+  if (formulario.nombre.trim().length < 3) {
+    errores.nombre = "Escribe el nombre de la sucursal (mínimo 3 caracteres).";
+  }
+  if (!CIUDADES_BOLIVIA.includes(formulario.ciudad)) {
+    errores.ciudad = "Selecciona una ciudad de Bolivia.";
+  }
+  if (formulario.direccion.trim().length < 5) {
+    errores.direccion = "Escribe la dirección (mínimo 5 caracteres).";
+  }
+
+  const telefono = errorTelefono(formulario.telefono);
+  if (telefono) errores.telefono = telefono;
+
+  const whatsapp = errorTelefono(formulario.whatsapp, { requerido: false });
+  if (whatsapp) errores.whatsapp = whatsapp;
+
+  if (formulario.mapsUrl.trim() && !urlValida(formulario.mapsUrl.trim())) {
+    errores.mapsUrl = "Escribe un enlace válido (https://maps.google.com/...).";
+  }
+
+  return errores;
+}
+
+function erroresDeServidor(err) {
+  if (!esErrorApi(err) || !Array.isArray(err.detalles)) return {};
+  return Object.fromEntries(
+    err.detalles
+      .filter((detalle) => detalle?.campo)
+      .map((detalle) => [String(detalle.campo).split(".")[0], detalle.mensaje]),
+  );
+}
+
 export function SucursalesAdmin({ sucursales = [] }) {
   const router = useRouter();
   const [editando, setEditando] = useState(null); // null | "nueva" | id
   const [formulario, setFormulario] = useState(formularioInicial());
+  const [errores, setErrores] = useState({});
   const [guardando, setGuardando] = useState(false);
+  const [ocupada, setOcupada] = useState(null);
   const [error, setError] = useState(null);
 
   const esNueva = editando === "nueva";
 
   function abrir(sucursal) {
     setError(null);
+    setErrores({});
     setFormulario(formularioInicial(sucursal));
     setEditando(sucursal?.id ?? "nueva");
+  }
+
+  function cambiar(clave, valor) {
+    setFormulario((actual) => ({ ...actual, [clave]: valor }));
+
+    // Los teléfonos se validan mientras se escriben.
+    if (clave === "telefono" || clave === "whatsapp") {
+      const mensaje =
+        clave === "telefono"
+          ? errorTelefono(valor)
+          : errorTelefono(valor, { requerido: false });
+      setErrores((actuales) => ({ ...actuales, [clave]: mensaje ?? undefined }));
+    } else {
+      setErrores((actuales) => ({ ...actuales, [clave]: undefined }));
+    }
   }
 
   function actualizarHorario(diaSemana, cambios) {
@@ -69,13 +133,17 @@ export function SucursalesAdmin({ sucursales = [] }) {
     evento.preventDefault();
     if (guardando) return;
 
+    const encontrados = validarFormulario(formulario);
+    setErrores(encontrados);
+    if (Object.keys(encontrados).length > 0) return;
+
     setGuardando(true);
     setError(null);
 
     const cuerpo = {
       nombre: formulario.nombre.trim(),
       direccion: formulario.direccion.trim(),
-      ciudad: formulario.ciudad.trim(),
+      ciudad: formulario.ciudad,
       telefono: formulario.telefono.trim(),
       whatsapp: formulario.whatsapp.trim() || formulario.telefono.trim(),
       mapsUrl:
@@ -101,10 +169,47 @@ export function SucursalesAdmin({ sucursales = [] }) {
       setEditando(null);
       router.refresh();
     } catch (err) {
-      setError(err?.message ?? "No se pudo guardar la sucursal.");
+      setErrores(erroresDeServidor(err));
+      setError(esErrorApi(err) ? err.mensaje : "No se pudo guardar la sucursal.");
     } finally {
       setGuardando(false);
     }
+  }
+
+  async function aplicarEstado(sucursal, activo, forzar = false) {
+    setOcupada(sucursal.id);
+    setError(null);
+
+    try {
+      await api.actualizar(`/admin/sucursales/${sucursal.id}`, {
+        activo,
+        ...(forzar ? { forzar: true } : {}),
+      });
+      router.refresh();
+    } catch (err) {
+      if (!forzar && esErrorApi(err) && err.codigo === "SUCURSAL_CON_RESERVAS") {
+        const confirmado = window.confirm(
+          `${err.mensaje}\n\n¿Deseas desactivarla de todos modos?`,
+        );
+        if (confirmado) {
+          await aplicarEstado(sucursal, activo, true);
+          return;
+        }
+      }
+      setError(esErrorApi(err) ? err.mensaje : "No se pudo cambiar el estado de la sucursal.");
+    } finally {
+      setOcupada(null);
+    }
+  }
+
+  function alternarEstado(sucursal) {
+    if (sucursal.activo) {
+      const confirmado = window.confirm(
+        `¿Desactivar "${sucursal.nombre}"? Dejará de aparecer en el selector público de reservas.`,
+      );
+      if (!confirmado) return;
+    }
+    aplicarEstado(sucursal, !sucursal.activo);
   }
 
   return (
@@ -153,63 +258,87 @@ export function SucursalesAdmin({ sucursales = [] }) {
               nombre="nombre"
               id="sucursal-nombre"
               value={formulario.nombre}
-              onChange={(evento) =>
-                setFormulario({ ...formulario, nombre: evento.target.value })
-              }
+              onChange={(evento) => cambiar("nombre", evento.target.value)}
+              error={errores.nombre}
               requerido
             />
-            <Campo
-              etiqueta="Ciudad"
-              nombre="ciudad"
-              id="sucursal-ciudad"
-              value={formulario.ciudad}
-              onChange={(evento) =>
-                setFormulario({ ...formulario, ciudad: evento.target.value })
-              }
-              requerido
-            />
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="sucursal-ciudad" className="text-sm font-medium text-acero">
+                Ciudad
+                <span className="text-rojo" aria-hidden="true">
+                  {" "}
+                  *
+                </span>
+              </label>
+              <select
+                id="sucursal-ciudad"
+                value={formulario.ciudad}
+                onChange={(evento) => cambiar("ciudad", evento.target.value)}
+                aria-invalid={errores.ciudad ? true : undefined}
+                aria-describedby={errores.ciudad ? "sucursal-ciudad-error" : undefined}
+                className="h-11 rounded-2xl border border-acero/15 bg-white px-4 text-sm text-acero focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/20 aria-[invalid=true]:border-rojo"
+              >
+                <option value="">Selecciona una ciudad</option>
+                {CIUDADES_BOLIVIA.map((ciudad) => (
+                  <option key={ciudad} value={ciudad}>
+                    {ciudad}
+                  </option>
+                ))}
+              </select>
+              {errores.ciudad ? (
+                <p id="sucursal-ciudad-error" role="alert" className="text-xs font-medium text-rojo">
+                  {errores.ciudad}
+                </p>
+              ) : null}
+            </div>
+
             <Campo
               etiqueta="Dirección"
               nombre="direccion"
               id="sucursal-direccion"
               className="sm:col-span-2"
               value={formulario.direccion}
-              onChange={(evento) =>
-                setFormulario({ ...formulario, direccion: evento.target.value })
-              }
+              onChange={(evento) => cambiar("direccion", evento.target.value)}
+              error={errores.direccion}
               requerido
             />
+
             <Campo
               etiqueta="Teléfono"
               nombre="telefono"
               id="sucursal-telefono"
               tipo="tel"
+              inputMode="numeric"
               value={formulario.telefono}
-              onChange={(evento) =>
-                setFormulario({ ...formulario, telefono: evento.target.value })
-              }
+              onChange={(evento) => cambiar("telefono", evento.target.value)}
+              error={errores.telefono}
+              ayuda="Solo números (7 a 15 dígitos)."
+              maxLength={15}
               requerido
             />
+
             <Campo
               etiqueta="WhatsApp"
               nombre="whatsapp"
               id="sucursal-whatsapp"
               tipo="tel"
+              inputMode="numeric"
               value={formulario.whatsapp}
-              onChange={(evento) =>
-                setFormulario({ ...formulario, whatsapp: evento.target.value })
-              }
-              ayuda="Si se deja vacío se usa el teléfono."
+              onChange={(evento) => cambiar("whatsapp", evento.target.value)}
+              error={errores.whatsapp}
+              ayuda="Solo números. Si se deja vacío se usa el teléfono."
+              maxLength={15}
             />
+
             <Campo
               etiqueta="Enlace de Google Maps"
               nombre="mapsUrl"
               id="sucursal-maps"
               className="sm:col-span-2"
               value={formulario.mapsUrl}
-              onChange={(evento) =>
-                setFormulario({ ...formulario, mapsUrl: evento.target.value })
-              }
+              onChange={(evento) => cambiar("mapsUrl", evento.target.value)}
+              error={errores.mapsUrl}
               ayuda="Si se deja vacío se genera a partir de la dirección."
             />
           </div>
@@ -219,9 +348,7 @@ export function SucursalesAdmin({ sucursales = [] }) {
               <input
                 type="checkbox"
                 checked={formulario.activo}
-                onChange={(evento) =>
-                  setFormulario({ ...formulario, activo: evento.target.checked })
-                }
+                onChange={(evento) => cambiar("activo", evento.target.checked)}
                 className="size-4 accent-[#1664b0]"
               />
               Sucursal activa
@@ -322,9 +449,20 @@ export function SucursalesAdmin({ sucursales = [] }) {
               ))}
             </ul>
 
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap gap-2">
               <Boton tamano="sm" variante="secundario" onClick={() => abrir(sucursal)}>
                 Editar
+              </Boton>
+              <Boton
+                tamano="sm"
+                variante="fantasma"
+                className={
+                  sucursal.activo ? "text-rojo hover:bg-rojo/5" : "text-verde hover:bg-verde/5"
+                }
+                onClick={() => alternarEstado(sucursal)}
+                cargando={ocupada === sucursal.id}
+              >
+                {sucursal.activo ? "Desactivar" : "Activar"}
               </Boton>
             </div>
           </li>

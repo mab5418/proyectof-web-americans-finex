@@ -8,6 +8,17 @@ import { Campo } from "@/components/ui/campo";
 import { api, esErrorApi } from "@/lib/api-client";
 import { formatearFechaHora } from "@/lib/fechas";
 
+const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function erroresDeServidor(err) {
+  if (!esErrorApi(err) || !Array.isArray(err.detalles)) return {};
+  return Object.fromEntries(
+    err.detalles
+      .filter((detalle) => detalle?.campo)
+      .map((detalle) => [String(detalle.campo).split(".")[0], detalle.mensaje]),
+  );
+}
+
 // Gestión de vendedores e invitaciones. El rol y la sucursal del registro
 // salen de la invitación, nunca de datos manipulables del navegador.
 export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones = [] }) {
@@ -16,6 +27,8 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
   const [generando, setGenerando] = useState(false);
   const [creada, setCreada] = useState(null);
   const [error, setError] = useState(null);
+  const [erroresInvitacion, setErroresInvitacion] = useState({});
+  const [errorSucursalVendedor, setErrorSucursalVendedor] = useState(null);
   const [copiado, setCopiado] = useState(false);
   const [ocupado, setOcupado] = useState(null);
 
@@ -26,11 +39,24 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
     return `${base.replace(/\/$/, "")}/login?invitacion=${token}`;
   }
 
-  const enlaceRegistro = creada ? construirEnlace(creada.token) : null;
+  const enlaceRegistro = creada
+    ? (creada.enlace ?? construirEnlace(creada.token))
+    : null;
 
   async function crearInvitacion(evento) {
     evento.preventDefault();
     if (generando) return;
+
+    const nuevos = {};
+    const correo = invitacion.email.trim();
+    if (!correo) nuevos.email = "Escribe el correo del vendedor.";
+    else if (!PATRON_CORREO.test(correo)) {
+      nuevos.email = "Escribe un correo válido (ejemplo@dominio.com).";
+    }
+    if (!invitacion.sucursalId) nuevos.sucursalId = "Selecciona la sucursal del vendedor.";
+
+    setErroresInvitacion(nuevos);
+    if (Object.keys(nuevos).length > 0) return;
 
     setGenerando(true);
     setError(null);
@@ -39,7 +65,7 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
 
     try {
       const respuesta = await api.crear("/admin/vendedores/invitaciones", {
-        email: invitacion.email.trim(),
+        email: correo,
         rol: "VENDEDOR",
         sucursalId: invitacion.sucursalId,
       });
@@ -47,6 +73,7 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
       setInvitacion({ email: "", sucursalId: "" });
       router.refresh();
     } catch (err) {
+      setErroresInvitacion(erroresDeServidor(err));
       setError(esErrorApi(err) ? err.mensaje : "No se pudo crear la invitación.");
     } finally {
       setGenerando(false);
@@ -54,6 +81,12 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
   }
 
   async function actualizar(vendedor, cambios) {
+    if (cambios.sucursalId !== undefined && !cambios.sucursalId) {
+      setErrorSucursalVendedor("Selecciona una sucursal para el vendedor.");
+      return;
+    }
+
+    setErrorSucursalVendedor(null);
     setOcupado(vendedor.id);
     setError(null);
 
@@ -145,7 +178,11 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
                       onChange={(evento) =>
                         actualizar(vendedor, { sucursalId: evento.target.value })
                       }
-                      className="h-8 rounded-full border border-acero/15 bg-white px-3 text-xs text-acero focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/20 disabled:opacity-50"
+                      aria-invalid={errorSucursalVendedor ? true : undefined}
+                      aria-describedby={
+                        errorSucursalVendedor ? `sucursal-${vendedor.id}-error` : undefined
+                      }
+                      className="h-8 rounded-full border border-acero/15 bg-white px-3 text-xs text-acero focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/20 disabled:opacity-50 aria-[invalid=true]:border-rojo"
                     >
                       <option value="">Sin sucursal</option>
                       {sucursales.map((sucursal) => (
@@ -154,6 +191,15 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
                         </option>
                       ))}
                     </select>
+                    {errorSucursalVendedor ? (
+                      <p
+                        id={`sucursal-${vendedor.id}-error`}
+                        role="alert"
+                        className="w-full text-xs font-medium text-rojo"
+                      >
+                        {errorSucursalVendedor}
+                      </p>
+                    ) : null}
 
                     <Boton
                       tamano="sm"
@@ -195,9 +241,11 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
               id="invitacion-email"
               tipo="email"
               value={invitacion.email}
-              onChange={(evento) =>
-                setInvitacion({ ...invitacion, email: evento.target.value })
-              }
+              onChange={(evento) => {
+                setInvitacion({ ...invitacion, email: evento.target.value });
+                setErroresInvitacion((actuales) => ({ ...actuales, email: undefined }));
+              }}
+              error={erroresInvitacion.email}
               requerido
             />
 
@@ -211,10 +259,15 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
               <select
                 id="invitacion-sucursal"
                 value={invitacion.sucursalId}
-                onChange={(evento) =>
-                  setInvitacion({ ...invitacion, sucursalId: evento.target.value })
+                onChange={(evento) => {
+                  setInvitacion({ ...invitacion, sucursalId: evento.target.value });
+                  setErroresInvitacion((actuales) => ({ ...actuales, sucursalId: undefined }));
+                }}
+                aria-invalid={erroresInvitacion.sucursalId ? true : undefined}
+                aria-describedby={
+                  erroresInvitacion.sucursalId ? "invitacion-sucursal-error" : undefined
                 }
-                className="h-11 rounded-2xl border border-acero/15 bg-white px-4 text-sm text-acero focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/20"
+                className="h-11 rounded-2xl border border-acero/15 bg-white px-4 text-sm text-acero focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/20 aria-[invalid=true]:border-rojo"
               >
                 <option value="">Selecciona una sucursal</option>
                 {sucursales.map((sucursal) => (
@@ -223,6 +276,15 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
                   </option>
                 ))}
               </select>
+              {erroresInvitacion.sucursalId ? (
+                <p
+                  id="invitacion-sucursal-error"
+                  role="alert"
+                  className="text-xs font-medium text-rojo"
+                >
+                  {erroresInvitacion.sucursalId}
+                </p>
+              ) : null}
             </div>
 
             <Boton type="submit" cargando={generando} className="w-full">
@@ -235,6 +297,16 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
               <p className="text-xs font-semibold uppercase tracking-wide text-verde">
                 Enlace de registro (se muestra una sola vez)
               </p>
+              {creada.correo?.enviado ? (
+                <p role="status" className="mt-2 text-xs font-medium text-verde">
+                  Invitación enviada por correo a {creada.email}.
+                </p>
+              ) : (
+                <p role="alert" className="mt-2 text-xs font-medium text-amber-700">
+                  {creada.correo?.aviso ??
+                    "No se pudo enviar el correo. Copia el enlace manualmente."}
+                </p>
+              )}
               <p className="mt-2 break-all rounded-xl bg-white px-3 py-2 font-mono text-xs text-acero">
                 {enlaceRegistro}
               </p>
@@ -243,7 +315,7 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
                   {copiado ? "Copiado" : "Copiar enlace"}
                 </Boton>
                 <span className="text-xs text-acero/50">
-                  Vence {formatearFechaHora(creada.expiraEn)}
+                  Vence {formatearFechaHora(creada.expiraEn)} (24 horas)
                 </span>
               </div>
             </div>
@@ -267,17 +339,23 @@ export function VendedoresAdmin({ vendedores = [], sucursales = [], invitaciones
                     </span>
                     <span className="text-acero/45">
                       {item.sucursal?.nombre ?? "Sin sucursal"} ·{" "}
-                      {item.usadaEn ? "Usada" : `Vence ${formatearFechaHora(item.expiraEn)}`}
+                      {item.usadaEn
+                        ? "Usada"
+                        : item.expirada
+                          ? "Expirada"
+                          : `Vence ${formatearFechaHora(item.expiraEn)}`}
                     </span>
                   </span>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                       item.usadaEn
                         ? "bg-acero/10 text-acero/60"
-                        : "bg-azul/10 text-azul"
+                        : item.expirada
+                          ? "bg-rojo/10 text-rojo"
+                          : "bg-azul/10 text-azul"
                     }`}
                   >
-                    {item.usadaEn ? "Usada" : "Vigente"}
+                    {item.usadaEn ? "Usada" : item.expirada ? "Expirada" : "Vigente"}
                   </span>
                 </li>
               ))}

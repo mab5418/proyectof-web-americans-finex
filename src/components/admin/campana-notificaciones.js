@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api-client";
+import { prepararAudioSonido, reproducirSonido } from "@/lib/sonidos";
 
 // Campana de notificaciones del panel administrativo. El contador inicial
 // llega del servidor y se actualiza al abrir el panel desde la API.
@@ -12,6 +13,7 @@ export function CampanaNotificaciones({ iniciales = [], noLeidasIniciales = 0 })
   const [notificaciones, setNotificaciones] = useState(iniciales);
   const [noLeidas, setNoLeidas] = useState(noLeidasIniciales);
   const contenedorRef = useRef(null);
+  const noLeidasRef = useRef(noLeidasIniciales);
 
   useEffect(() => {
     if (!abierto) return undefined;
@@ -36,8 +38,14 @@ export function CampanaNotificaciones({ iniciales = [], noLeidasIniciales = 0 })
       const respuesta = await api.obtener("/admin/notificaciones", {
         consulta: { limite: 6 },
       });
+      const nuevasNoLeidas = respuesta.data.filter((n) => !n.leida).length;
+
+      // Aviso sonoro suave cuando llegan notificaciones nuevas.
+      if (nuevasNoLeidas > noLeidasRef.current) reproducirSonido("alerta");
+
+      noLeidasRef.current = nuevasNoLeidas;
       setNotificaciones(respuesta.data);
-      setNoLeidas(respuesta.data.filter((n) => !n.leida).length);
+      setNoLeidas(nuevasNoLeidas);
     } catch {
       // Se conserva la lista inicial si la API no responde.
     }
@@ -46,7 +54,10 @@ export function CampanaNotificaciones({ iniciales = [], noLeidasIniciales = 0 })
   function alternar() {
     const siguiente = !abierto;
     setAbierto(siguiente);
-    if (siguiente) actualizar();
+    if (siguiente) {
+      prepararAudioSonido();
+      actualizar();
+    }
   }
 
   async function marcarLeida(notificacion) {
@@ -56,6 +67,7 @@ export function CampanaNotificaciones({ iniciales = [], noLeidasIniciales = 0 })
       actuales.map((n) => (n.id === notificacion.id ? { ...n, leida: true } : n)),
     );
     setNoLeidas((valor) => Math.max(0, valor - 1));
+    noLeidasRef.current = Math.max(0, noLeidasRef.current - 1);
 
     try {
       await api.crear(`/admin/notificaciones/${notificacion.id}/leer`);

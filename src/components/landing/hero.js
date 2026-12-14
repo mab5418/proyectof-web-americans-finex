@@ -19,6 +19,28 @@ export function Hero() {
 
       <div className={`contenedor ${estilos.contenido}`}>
         <div className="max-w-3xl">
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <a
+              href="/login"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 text-sm font-medium text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-4"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+              </svg>
+              Iniciar sesión
+            </a>
+          </div>
+
           <h1
             id="hero-titulo"
             className={`${estilos.entrada} text-4xl font-semibold leading-tight text-white sm:text-5xl lg:text-6xl`}

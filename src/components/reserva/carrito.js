@@ -5,8 +5,8 @@ import Link from "next/link";
 import { aTexto } from "@/lib/dinero";
 import { useReserva } from "./reserva-provider";
 
-// Botón flotante que aparece cuando la reserva tiene artículos y enlaza al
-// flujo de /reserva. Se monta dentro del layout del sitio.
+// Acceso flotante a "Mi reserva". Se ubica en la parte superior de la pantalla
+// para que esté siempre visible sin quedar pegado al borde inferior.
 export function CarritoFlotante() {
   const { cantidadTotal, total, cargado } = useReserva();
 
@@ -16,7 +16,7 @@ export function CarritoFlotante() {
     <Link
       href="/reserva"
       aria-label={`Ver mi reserva: ${cantidadTotal} artículos por Bs ${aTexto(total)}`}
-      className="fixed bottom-5 right-5 z-40 flex items-center gap-3 rounded-full bg-azul px-5 py-3 text-sm font-medium text-white shadow-lg shadow-azul/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-azul/90 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
+      className="fixed right-4 top-20 z-40 flex items-center gap-3 rounded-full bg-azul px-5 py-3 text-sm font-medium text-white shadow-lg shadow-azul/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-azul/90 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul lg:right-6 lg:top-5"
     >
       <svg
         viewBox="0 0 24 24"

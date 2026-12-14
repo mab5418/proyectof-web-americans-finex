@@ -6,11 +6,10 @@ import { Paginacion } from "@/components/ui/paginacion";
 import { NEGOCIO } from "@/data/contenido-oficial";
 import { BuscadorProductos } from "./buscador-productos";
 import { FiltroCategorias } from "./filtro-categorias";
-import { InterruptorPrecios } from "./interruptor-precios";
 import { ProductoCard } from "./producto-card";
 
 // Construye una URL de /productos conservando los filtros activos.
-// Los valores por defecto (página 1, vista menor) se omiten.
+// Los valores por defecto (página 1) se omiten.
 function hrefCon(filtros, cambios = {}) {
   const combinado = { ...filtros, ...cambios };
   const parametros = new URLSearchParams();
@@ -18,7 +17,6 @@ function hrefCon(filtros, cambios = {}) {
   if (combinado.q) parametros.set("q", combinado.q);
   if (combinado.categoria) parametros.set("categoria", combinado.categoria);
   if (combinado.sucursal) parametros.set("sucursal", combinado.sucursal);
-  if (combinado.vista === "mayor") parametros.set("vista", "mayor");
   if (Number(combinado.pagina) > 1) parametros.set("pagina", String(combinado.pagina));
 
   const texto = parametros.toString();
@@ -80,12 +78,6 @@ export function Catalogo({
             {hayFiltros ? " con los filtros aplicados" : ""}
           </p>
         </div>
-
-        <InterruptorPrecios
-          vista={filtros.vista}
-          hrefMenor={hrefCon(filtros, { vista: "menor", pagina: 1 })}
-          hrefMayor={hrefCon(filtros, { vista: "mayor", pagina: 1 })}
-        />
       </div>
 
       <div className="mt-6">
@@ -111,7 +103,7 @@ export function Catalogo({
             <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {productos.map((producto) => (
                 <li key={producto.id}>
-                  <ProductoCard producto={producto} vista={filtros.vista} />
+                  <ProductoCard producto={producto} sucursal={filtros.sucursal} />
                 </li>
               ))}
             </ul>

@@ -4,6 +4,8 @@ import { db } from "../db/prisma.js";
 import { ErrorApi } from "../api/errores.js";
 import { aTexto } from "../../lib/dinero.js";
 import { crearSlug } from "../../lib/codigos.js";
+import { TipoMovimientoInventario } from "../../lib/constantes.js";
+import { evaluarAlertaStock } from "./inventario.service.js";
 
 function serializarImagen(i) {
   return {
@@ -38,10 +40,9 @@ function serializarProductoBase(p) {
     slug: p.slug,
     sku: p.sku,
     descripcion: p.descripcion,
+    procedencia: p.procedencia,
     unidadMedida: p.unidadMedida,
-    precioMenor: Number(p.precioMenor),
-    precioMayor: Number(p.precioMayor),
-    cantidadMinimaMayor: p.cantidadMinimaMayor,
+    precio: Number(p.precio),
     activo: p.activo,
     creadaEn: p.creadaEn,
     actualizadaEn: p.actualizadaEn,
@@ -69,10 +70,9 @@ function datosProductoParaHistorial(p) {
     slug: p.slug,
     sku: p.sku,
     descripcion: p.descripcion,
+    procedencia: p.procedencia,
     unidadMedida: p.unidadMedida,
-    precioMenor: aTexto(p.precioMenor),
-    precioMayor: aTexto(p.precioMayor),
-    cantidadMinimaMayor: p.cantidadMinimaMayor,
+    precio: aTexto(p.precio),
     activo: p.activo,
     eliminadoEn: p.eliminadoEn,
   };
@@ -91,7 +91,10 @@ async function slugUnico(base) {
 const INCLUDE_CATALOGO = {
   categoria: { select: { id: true, nombre: true, slug: true } },
   imagenes: { orderBy: [{ esPrincipal: "desc" }, { orden: "asc" }] },
-  inventarios: { include: { sucursal: { select: { id: true, nombre: true, slug: true } } } },
+  inventarios: {
+    where: { sucursal: { activo: true } },
+    include: { sucursal: { select: { id: true, nombre: true, slug: true } } },
+  },
 };
 
 // Listado público con búsqueda, categoría, sucursal y paginación.
@@ -118,7 +121,12 @@ export async function listarProductos(opciones = {}) {
   }
 
   if (sucursal) {
-    where.inventarios = { some: { sucursal: { slug: sucursal }, stockActual: { gt: 0 } } };
+    where.inventarios = {
+      some: {
+        sucursal: { slug: sucursal, activo: true },
+        stockActual: { gt: 0 },
+      },
+    };
   }
 
   const [total, productos] = await Promise.all([
@@ -161,8 +169,8 @@ export async function obtenerProductoPorId(id) {
 export async function crearProducto(datos, usuarioId) {
   const slug = await slugUnico(crearSlug(datos.nombre));
 
-  // El producto y su inventario (uno por sucursal activa) se crean en una sola
-  // transacción para no dejar productos huérfanos sin inventario.
+  // El producto, su inventario (uno por sucursal activa) y la entrada inicial
+  // de stock se crean en una sola transacción para no dejar datos huérfanos.
   const producto = await db.$transaction(async (tx) => {
     const creado = await tx.producto.create({
       data: {
@@ -171,10 +179,9 @@ export async function crearProducto(datos, usuarioId) {
         slug,
         sku: datos.sku ?? null,
         descripcion: datos.descripcion ?? null,
-        unidadMedida: datos.unidadMedida ?? "UNIDAD",
-        precioMenor: aTexto(datos.precioMenor),
-        precioMayor: aTexto(datos.precioMayor),
-        cantidadMinimaMayor: datos.cantidadMinimaMayor ?? 1,
+        procedencia: datos.procedencia ?? null,
+        unidadMedida: datos.unidadMedida ?? "unidad",
+        precio: aTexto(datos.precio),
         activo: datos.activo ?? true,
       },
     });
@@ -190,6 +197,51 @@ export async function crearProducto(datos, usuarioId) {
           stockMinimo: 0,
         })),
       });
+    }
+
+    // Sucursal de entrada: el stock inicial ingresa a esa sucursal y deja un
+    // movimiento auditable.
+    if (datos.sucursalEntradaId && datos.stockInicial > 0) {
+      const inventario = await tx.inventario.findUnique({
+        where: {
+          productoId_sucursalId: {
+            productoId: creado.id,
+            sucursalId: datos.sucursalEntradaId,
+          },
+        },
+      });
+
+      if (!inventario) {
+        throw new ErrorApi(
+          "SUCURSAL_INVALIDA",
+          "La sucursal de entrada no existe o está inactiva.",
+          400,
+          [{ campo: "sucursalEntradaId", mensaje: "Selecciona una sucursal activa." }],
+        );
+      }
+
+      const actualizado = await tx.inventario.update({
+        where: { id: inventario.id },
+        data: { stockActual: { increment: datos.stockInicial } },
+      });
+
+      await tx.movimientoInventario.create({
+        data: {
+          productoId: creado.id,
+          sucursalId: datos.sucursalEntradaId,
+          usuarioId,
+          tipo: TipoMovimientoInventario.ENTRADA,
+          deltaStock: datos.stockInicial,
+          deltaReservado: 0,
+          stockAnterior: inventario.stockActual,
+          stockPosterior: actualizado.stockActual,
+          reservadoAnterior: inventario.stockReservado,
+          reservadoPosterior: inventario.stockReservado,
+          motivo: "Carga inicial del producto",
+        },
+      });
+
+      await evaluarAlertaStock(tx, actualizado);
     }
 
     return creado;
@@ -215,11 +267,10 @@ export async function actualizarProducto(id, datos, usuarioId) {
   if (datos.nombre !== undefined) data.nombre = datos.nombre;
   if (datos.sku !== undefined) data.sku = datos.sku ?? null;
   if (datos.descripcion !== undefined) data.descripcion = datos.descripcion ?? null;
+  if (datos.procedencia !== undefined) data.procedencia = datos.procedencia ?? null;
   if (datos.unidadMedida !== undefined) data.unidadMedida = datos.unidadMedida;
   if (datos.categoriaId !== undefined) data.categoriaId = datos.categoriaId;
-  if (datos.precioMenor !== undefined) data.precioMenor = aTexto(datos.precioMenor);
-  if (datos.precioMayor !== undefined) data.precioMayor = aTexto(datos.precioMayor);
-  if (datos.cantidadMinimaMayor !== undefined) data.cantidadMinimaMayor = datos.cantidadMinimaMayor;
+  if (datos.precio !== undefined) data.precio = aTexto(datos.precio);
   if (datos.activo !== undefined) data.activo = datos.activo;
 
   if (datos.nombre !== undefined && datos.nombre !== actual.nombre) {

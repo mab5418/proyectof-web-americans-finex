@@ -33,6 +33,23 @@ export function datosDeNavegador(request) {
   };
 }
 
+// Origen real de la petición. Se prefiere NEXT_PUBLIC_APP_URL cuando está
+// configurado y, si no, el encabezado Origin o la URL de la petición.
+// Nunca se usa una IP local fija.
+export function origenDePeticion(request) {
+  const configurado = process.env.NEXT_PUBLIC_APP_URL;
+  if (configurado) return String(configurado).replace(/\/$/, "");
+
+  const origen = request.headers.get("origin");
+  if (origen) return String(origen).replace(/\/$/, "");
+
+  try {
+    return request.nextUrl.origin;
+  } catch {
+    return new URL(request.url).origin;
+  }
+}
+
 // Convierte los errores de Zod en una lista legible para el cliente.
 export function detallesDeZod(resultado) {
   return resultado.error.issues.map((issue) => ({

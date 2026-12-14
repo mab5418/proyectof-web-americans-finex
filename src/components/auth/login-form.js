@@ -6,27 +6,62 @@ import { useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { CampoContrasena } from "@/components/ui/campo-contrasena";
 import { api, esErrorApi } from "@/lib/api-client";
+
+const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function erroresDeServidor(err) {
+  if (!esErrorApi(err) || !Array.isArray(err.detalles)) return {};
+  return Object.fromEntries(
+    err.detalles
+      .filter((detalle) => detalle?.campo)
+      .map((detalle) => [String(detalle.campo).split(".")[0], detalle.mensaje]),
+  );
+}
 
 export function LoginForm({ onCambiar }) {
   const router = useRouter();
   const [datos, setDatos] = useState({ email: "", contrasena: "" });
+  const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
+  function cambiar(clave, valor) {
+    setDatos((actuales) => ({ ...actuales, [clave]: valor }));
+    setErrores((actuales) => ({ ...actuales, [clave]: undefined }));
+  }
+
+  function validar() {
+    const nuevos = {};
+    const correo = datos.email.trim();
+
+    if (!correo) nuevos.email = "Escribe tu correo.";
+    else if (!PATRON_CORREO.test(correo)) nuevos.email = "Escribe un correo válido (ejemplo@dominio.com).";
+
+    if (!datos.contrasena) nuevos.contrasena = "Escribe tu contraseña.";
+
+    setErrores(nuevos);
+    return Object.keys(nuevos).length === 0;
+  }
+
   async function alEnviar(evento) {
     evento.preventDefault();
-    if (enviando) return;
+    if (enviando || !validar()) return;
 
     setEnviando(true);
     setError(null);
 
     try {
-      const respuesta = await api.crear("/auth/login", datos);
+      const respuesta = await api.crear("/auth/login", {
+        email: datos.email.trim(),
+        contrasena: datos.contrasena,
+      });
       const usuario = respuesta.data;
       router.push(usuario.rol === "ADMIN" ? "/admin" : "/vendedor");
       router.refresh();
     } catch (err) {
+      setErrores(erroresDeServidor(err));
       setError(esErrorApi(err) ? err.mensaje : "No se pudo iniciar sesión.");
       setEnviando(false);
     }
@@ -47,18 +82,19 @@ export function LoginForm({ onCambiar }) {
           tipo="email"
           autoComplete="email"
           value={datos.email}
-          onChange={(evento) => setDatos({ ...datos, email: evento.target.value })}
+          onChange={(evento) => cambiar("email", evento.target.value)}
+          error={errores.email}
           requerido
         />
 
-        <Campo
+        <CampoContrasena
           etiqueta="Contraseña"
           nombre="contrasena"
           id="login-contrasena"
-          tipo="password"
+          valor={datos.contrasena}
+          onChange={(evento) => cambiar("contrasena", evento.target.value)}
+          error={errores.contrasena}
           autoComplete="current-password"
-          value={datos.contrasena}
-          onChange={(evento) => setDatos({ ...datos, contrasena: evento.target.value })}
           requerido
         />
 

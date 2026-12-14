@@ -67,7 +67,7 @@ export function ProductosAdmin({ productos = [] }) {
           type="search"
           value={busqueda}
           onChange={(evento) => setBusqueda(evento.target.value)}
-          placeholder="Buscar por nombre o SKU"
+          placeholder="Buscar por nombre o código"
           aria-label="Buscar productos"
           className="h-10 w-full max-w-sm rounded-full border border-acero/15 bg-white px-4 text-sm text-acero focus:border-azul focus:outline-none focus:ring-2 focus:ring-azul/20"
         />
@@ -147,16 +147,12 @@ export function ProductosAdmin({ productos = [] }) {
                   {producto.nombre}
                 </h2>
                 <p className="mt-1 text-xs text-acero/50">
-                  {producto.sku ? `SKU ${producto.sku} · ` : ""}Stock total: {stockTotal(producto)}
+                  {producto.sku ? `Código ${producto.sku} · ` : ""}Stock total: {stockTotal(producto)}
                 </p>
                 <p className="mt-2 text-sm font-semibold text-acero">
-                  Bs {aTexto(producto.precioMenor)}{" "}
-                  <span className="text-xs font-normal text-acero/50">/ menor</span>
-                </p>
-                <p className="text-sm font-semibold text-acero">
-                  Bs {aTexto(producto.precioMayor)}{" "}
+                  Bs {aTexto(producto.precio)}{" "}
                   <span className="text-xs font-normal text-acero/50">
-                    / mayor desde {producto.cantidadMinimaMayor}
+                    / {producto.unidadMedida ?? "unidad"}
                   </span>
                 </p>
 

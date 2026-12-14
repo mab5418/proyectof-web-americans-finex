@@ -183,7 +183,6 @@ export function EstadoReserva({ reserva, enlaceWhatsApp }) {
                   <span className="block">{item.productoNombre}</span>
                   <span className="text-xs text-acero/45">
                     {item.cantidad} × Bs {aTexto(item.precioUnitario)}
-                    {item.tipoPrecio === "MAYOR" ? " (mayorista)" : ""}
                   </span>
                 </span>
                 <span className="shrink-0 font-medium text-acero">Bs {aTexto(item.subtotal)}</span>

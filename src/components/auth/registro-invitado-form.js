@@ -6,7 +6,18 @@ import { useState } from "react";
 
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { CampoContrasena } from "@/components/ui/campo-contrasena";
 import { api, esErrorApi } from "@/lib/api-client";
+import { errorContrasena, errorNombre, errorTelefono } from "@/lib/validaciones";
+
+function erroresDeServidor(err) {
+  if (!esErrorApi(err) || !Array.isArray(err.detalles)) return {};
+  return Object.fromEntries(
+    err.detalles
+      .filter((detalle) => detalle?.campo)
+      .map((detalle) => [String(detalle.campo).split(".")[0], detalle.mensaje]),
+  );
+}
 
 export function RegistroInvitadoForm({ invitacion, onCambiar }) {
   const router = useRouter();
@@ -16,6 +27,7 @@ export function RegistroInvitadoForm({ invitacion, onCambiar }) {
     contrasena: "",
     confirmar: "",
   });
+  const [errores, setErrores] = useState({});
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -40,14 +52,35 @@ export function RegistroInvitadoForm({ invitacion, onCambiar }) {
     );
   }
 
+  function cambiar(clave, valor) {
+    setDatos((actuales) => ({ ...actuales, [clave]: valor }));
+    setErrores((actuales) => ({ ...actuales, [clave]: undefined }));
+  }
+
+  function validar() {
+    const nuevos = {};
+
+    const nombre = errorNombre(datos.nombre);
+    if (nombre) nuevos.nombre = nombre;
+
+    const telefono = errorTelefono(datos.telefono, { requerido: false });
+    if (telefono) nuevos.telefono = telefono;
+
+    const contrasena = errorContrasena(datos.contrasena);
+    if (contrasena) nuevos.contrasena = contrasena;
+
+    if (!datos.confirmar) nuevos.confirmar = "Repite la contraseña.";
+    else if (datos.confirmar !== datos.contrasena) {
+      nuevos.confirmar = "Las contraseñas no coinciden.";
+    }
+
+    setErrores(nuevos);
+    return Object.keys(nuevos).length === 0;
+  }
+
   async function alEnviar(evento) {
     evento.preventDefault();
-    if (enviando) return;
-
-    if (datos.contrasena !== datos.confirmar) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
+    if (enviando || !validar()) return;
 
     setEnviando(true);
     setError(null);
@@ -55,14 +88,15 @@ export function RegistroInvitadoForm({ invitacion, onCambiar }) {
     try {
       const respuesta = await api.crear("/auth/registro", {
         token: invitacion,
-        nombre: datos.nombre,
-        telefono: datos.telefono || undefined,
+        nombre: datos.nombre.trim(),
+        telefono: datos.telefono.trim() || undefined,
         contrasena: datos.contrasena,
       });
       const usuario = respuesta.data;
       router.push(usuario.rol === "ADMIN" ? "/admin" : "/vendedor");
       router.refresh();
     } catch (err) {
+      setErrores(erroresDeServidor(err));
       setError(esErrorApi(err) ? err.mensaje : "No se pudo crear la cuenta.");
       setEnviando(false);
     }
@@ -74,7 +108,7 @@ export function RegistroInvitadoForm({ invitacion, onCambiar }) {
         Crear cuenta
       </h1>
       <p className="mt-2 text-sm text-acero/60">
-        Completa tus datos para activar la invitación.
+        Completa tus datos para activar la invitación (válida por 24 horas).
       </p>
 
       <form onSubmit={alEnviar} className="mt-6 space-y-4" noValidate>
@@ -84,7 +118,9 @@ export function RegistroInvitadoForm({ invitacion, onCambiar }) {
           id="registro-nombre"
           autoComplete="name"
           value={datos.nombre}
-          onChange={(evento) => setDatos({ ...datos, nombre: evento.target.value })}
+          onChange={(evento) => cambiar("nombre", evento.target.value)}
+          error={errores.nombre}
+          ayuda="Solo letras y espacios."
           requerido
           maxLength={120}
         />
@@ -94,36 +130,36 @@ export function RegistroInvitadoForm({ invitacion, onCambiar }) {
           nombre="telefono"
           id="registro-telefono"
           tipo="tel"
-          inputMode="tel"
+          inputMode="numeric"
           autoComplete="tel"
           value={datos.telefono}
-          onChange={(evento) => setDatos({ ...datos, telefono: evento.target.value })}
-          maxLength={30}
+          onChange={(evento) => cambiar("telefono", evento.target.value)}
+          error={errores.telefono}
+          ayuda="Solo números (7 a 15 dígitos)."
+          maxLength={15}
         />
 
-        <Campo
+        <CampoContrasena
           etiqueta="Contraseña"
           nombre="contrasena"
           id="registro-contrasena"
-          tipo="password"
+          valor={datos.contrasena}
+          onChange={(evento) => cambiar("contrasena", evento.target.value)}
+          error={errores.contrasena}
+          requisitos
           autoComplete="new-password"
-          ayuda="Mínimo 8 caracteres."
-          value={datos.contrasena}
-          onChange={(evento) => setDatos({ ...datos, contrasena: evento.target.value })}
           requerido
-          maxLength={200}
         />
 
-        <Campo
+        <CampoContrasena
           etiqueta="Confirmar contraseña"
           nombre="confirmar"
           id="registro-confirmar"
-          tipo="password"
+          valor={datos.confirmar}
+          onChange={(evento) => cambiar("confirmar", evento.target.value)}
+          error={errores.confirmar}
           autoComplete="new-password"
-          value={datos.confirmar}
-          onChange={(evento) => setDatos({ ...datos, confirmar: evento.target.value })}
           requerido
-          maxLength={200}
         />
 
         {error ? (

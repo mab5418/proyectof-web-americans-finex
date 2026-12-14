@@ -219,10 +219,9 @@ model Producto {
   slug                String    @unique
   sku                 String?   @unique
   descripcion         String?
-  unidadMedida        String    @default("UNIDAD")
-  precioMenor         Decimal   @db.Decimal(12, 2)
-  precioMayor         Decimal   @db.Decimal(12, 2)
-  cantidadMinimaMayor Int       @default(1)
+  procedencia         String?
+  unidadMedida        String    @default("unidad")
+  precio              Decimal   @db.Decimal(12, 2)
   activo              Boolean   @default(true)
   eliminadoEn         DateTime?
   creadaEn            DateTime  @default(now())

@@ -31,8 +31,25 @@ export function respuestaDeError(error) {
 
   // Errores conocidos de Prisma.
   if (error?.code === "P2002") {
+    const objetivo = error.meta?.target;
+    const campos = Array.isArray(objetivo)
+      ? objetivo
+      : typeof objetivo === "string"
+        ? [objetivo]
+        : [];
+    const detalles = campos.map((campo) => ({
+      campo,
+      mensaje: "Este valor ya está registrado. Usa uno distinto.",
+    }));
+
     return Response.json(
-      { error: { codigo: "DUPLICADO", mensaje: "Ya existe un registro con ese valor." } },
+      {
+        error: {
+          codigo: "DUPLICADO",
+          mensaje: "Ya existe un registro con ese valor.",
+          ...(detalles.length ? { detalles } : {}),
+        },
+      },
       { status: 409 },
     );
   }

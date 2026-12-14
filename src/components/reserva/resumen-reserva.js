@@ -1,6 +1,6 @@
 import { aTexto } from "@/lib/dinero";
 
-// Resumen de la reserva: líneas con el precio aplicado por cantidad y total.
+// Resumen de la reserva: líneas con el precio único y total.
 export function ResumenReserva({ lineas = [], total, className = "" }) {
   return (
     <div className={`rounded-3xl border border-acero/10 bg-arena/30 p-6 ${className}`}>
@@ -15,7 +15,6 @@ export function ResumenReserva({ lineas = [], total, className = "" }) {
               <span className="block truncate">{linea.nombre}</span>
               <span className="text-xs text-acero/45">
                 {linea.cantidad} × Bs {aTexto(linea.precioUnitario)}
-                {linea.tipoPrecio === "MAYOR" ? " (mayorista)" : ""}
               </span>
             </dt>
             <dd className="shrink-0 font-medium text-acero">Bs {aTexto(linea.subtotal)}</dd>
@@ -29,8 +28,7 @@ export function ResumenReserva({ lineas = [], total, className = "" }) {
       </div>
 
       <p className="mt-3 text-xs leading-relaxed text-acero/50">
-        Los precios se calculan por producto según la cantidad. El servidor valida el total y la
-        disponibilidad al confirmar.
+        El servidor valida el precio y la disponibilidad de cada producto al confirmar.
       </p>
     </div>
   );

@@ -22,16 +22,17 @@ function MarcadorImagen() {
   );
 }
 
-// Tarjeta de producto del catálogo. `vista` solo cambia el precio mostrado:
-// el precio real de la reserva se calcula por cantidad.
-export function ProductoCard({ producto, vista = "menor" }) {
-  const precio = vista === "mayor" ? producto.precioMayor : producto.precioMenor;
+// Tarjeta de producto del catálogo con el precio único.
+export function ProductoCard({ producto, sucursal }) {
   const imagen = producto.imagenPrincipal;
+  const href = sucursal
+    ? `/productos/${producto.slug}?sucursal=${encodeURIComponent(sucursal)}`
+    : `/productos/${producto.slug}`;
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-acero/10 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
       <Link
-        href={`/productos/${producto.slug}`}
+        href={href}
         aria-label={`Ver ${producto.nombre}`}
         className="relative block aspect-square overflow-hidden bg-arena/60"
       >
@@ -56,17 +57,17 @@ export function ProductoCard({ producto, vista = "menor" }) {
         ) : null}
 
         <h3 className="text-sm font-semibold leading-snug text-acero">
-          <Link href={`/productos/${producto.slug}`} className="transition-colors hover:text-azul">
+          <Link href={href} className="transition-colors hover:text-azul">
             {producto.nombre}
           </Link>
         </h3>
 
-        <p className="mt-auto pt-3 text-lg font-semibold text-acero">Bs {aTexto(precio)}</p>
-        {vista === "mayor" ? (
-          <p className="text-xs text-acero/50">
-            Precio por mayor desde {producto.cantidadMinimaMayor} unidades
-          </p>
-        ) : null}
+        <p className="mt-auto pt-3 text-lg font-semibold text-acero">
+          Bs {aTexto(producto.precio)}
+          <span className="ml-1 text-xs font-normal text-acero/50">
+            / {producto.unidadMedida ?? "unidad"}
+          </span>
+        </p>
       </div>
     </article>
   );

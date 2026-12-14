@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Boton } from "@/components/ui/boton";
 import { api, esErrorApi } from "@/lib/api-client";
 import { aTexto } from "@/lib/dinero";
+import { reproducirSonido, prepararAudioSonido } from "@/lib/sonidos";
 import { enlaceWhatsApp, mensajeReserva } from "@/lib/whatsapp";
 import { useReserva } from "./reserva-provider";
 import { ResumenReserva } from "./resumen-reserva";
@@ -21,6 +22,7 @@ export function PasoConfirmacion({ datos, sucursal, onAtras }) {
   async function confirmar() {
     if (enviando) return;
 
+    prepararAudioSonido();
     setEnviando(true);
     setError(null);
 
@@ -55,6 +57,7 @@ export function PasoConfirmacion({ datos, sucursal, onAtras }) {
         );
 
       vaciar();
+      reproducirSonido("exito");
 
       // Puede ser bloqueado por el navegador; la página de rastreo siempre
       // muestra el enlace directo a WhatsApp como respaldo.

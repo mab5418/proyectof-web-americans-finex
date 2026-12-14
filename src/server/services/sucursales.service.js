@@ -4,6 +4,8 @@ import { cache } from "react";
 
 import { db } from "../db/prisma.js";
 import { ErrorApi } from "../api/errores.js";
+import { crearSlug } from "../../lib/codigos.js";
+import { EstadoReserva } from "../../lib/constantes.js";
 
 export function serializarSucursal(s) {
   return {
@@ -65,15 +67,26 @@ export async function obtenerSucursalActivaPorId(id) {
 }
 
 export async function crearSucursal(datos) {
+  const slug = datos.slug ?? crearSlug(datos.nombre);
+  const existente = await db.sucursal.findUnique({ where: { slug } });
+  if (existente) {
+    throw new ErrorApi(
+      "DUPLICADO",
+      "Ya existe una sucursal con ese nombre. Usa un nombre distinto.",
+      409,
+      [{ campo: "nombre", mensaje: "Ya existe una sucursal con ese nombre." }],
+    );
+  }
+
   const sucursal = await db.sucursal.create({
     data: {
       nombre: datos.nombre,
-      slug: datos.slug ?? datos.nombre.toLowerCase().trim().replace(/\s+/g, "-"),
+      slug,
       direccion: datos.direccion,
       ciudad: datos.ciudad,
       telefono: datos.telefono,
-      whatsapp: datos.whatsapp ?? datos.telefono,
-      mapsUrl: datos.mapsUrl ?? null,
+      whatsapp: datos.whatsapp || datos.telefono,
+      mapsUrl: datos.mapsUrl || null,
       latitud: datos.latitud ?? null,
       longitud: datos.longitud ?? null,
     },
@@ -108,13 +121,38 @@ export async function crearSucursal(datos) {
 export async function actualizarSucursal(id, datos) {
   await obtenerSucursalPorId(id);
 
+  // Desactivar una sucursal con reservas activas requiere confirmación
+  // explícita: primero se avisa y se devuelve 409.
+  if (datos.activo === false) {
+    const pendientes = await db.reserva.count({
+      where: {
+        sucursalId: id,
+        estado: { in: [EstadoReserva.PENDIENTE, EstadoReserva.LISTA_ENTREGA] },
+      },
+    });
+
+    if (pendientes > 0 && !datos.forzar) {
+      throw new ErrorApi(
+        "SUCURSAL_CON_RESERVAS",
+        `Esta sucursal tiene ${pendientes} reserva(s) pendiente(s). Confirma que deseas desactivarla de todos modos.`,
+        409,
+        [
+          {
+            campo: "activo",
+            mensaje: `Hay ${pendientes} reserva(s) activa(s) en esta sucursal.`,
+          },
+        ],
+      );
+    }
+  }
+
   const data = {};
   if (datos.nombre !== undefined) data.nombre = datos.nombre;
   if (datos.direccion !== undefined) data.direccion = datos.direccion;
   if (datos.ciudad !== undefined) data.ciudad = datos.ciudad;
   if (datos.telefono !== undefined) data.telefono = datos.telefono;
-  if (datos.whatsapp !== undefined) data.whatsapp = datos.whatsapp;
-  if (datos.mapsUrl !== undefined) data.mapsUrl = datos.mapsUrl;
+  if (datos.whatsapp !== undefined && datos.whatsapp !== "") data.whatsapp = datos.whatsapp;
+  if (datos.mapsUrl !== undefined) data.mapsUrl = datos.mapsUrl || null;
   if (datos.latitud !== undefined) data.latitud = datos.latitud;
   if (datos.longitud !== undefined) data.longitud = datos.longitud;
   if (datos.activo !== undefined) data.activo = datos.activo;

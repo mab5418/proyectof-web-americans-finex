@@ -37,6 +37,7 @@ export const NUESTRA_EMPRESA = {
 export const NAVEGACION_PRINCIPAL = [
   { clave: "inicio", etiqueta: "Inicio", href: "/" },
   { clave: "productos", etiqueta: "Productos", href: "/productos" },
+  { clave: "reserva", etiqueta: "Mi reserva", href: "/reserva" },
   { clave: "reserva", etiqueta: "Consultar Reserva", href: "/rastreo" },
   { clave: "sucursales", etiqueta: "Sucursales", href: "/#sucursales" },
   { clave: "contacto", etiqueta: "Contacto", href: "/#contacto" },

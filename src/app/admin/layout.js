@@ -4,6 +4,7 @@ import { CampanaNotificaciones } from "@/components/admin/campana-notificaciones
 import { BotonSalir } from "@/components/layout/boton-salir";
 import { Logo } from "@/components/layout/logo";
 import { PanelNavegacion } from "@/components/layout/panel-navegacion";
+import { ControlSonido } from "@/components/ui/control-sonido";
 import { IndicadorCarga } from "@/components/ui/indicador-carga";
 import { metadatosPagina } from "@/lib/seo";
 import { requerirAdminEnPagina } from "@/server/auth/permisos";
@@ -117,6 +118,7 @@ async function PanelAdmin({ children }) {
           </p>
 
           <div className="flex items-center gap-2">
+            <ControlSonido />
             <CampanaNotificaciones
               iniciales={notificaciones.data}
               noLeidasIniciales={noLeidas}

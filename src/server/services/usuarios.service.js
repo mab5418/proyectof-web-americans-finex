@@ -68,15 +68,23 @@ export async function crearVendedor(datos) {
   const email = normalizarEmail(datos.email);
   const existente = await db.usuario.findUnique({ where: { email } });
   if (existente) throw new ErrorApi("DUPLICADO", "Ya existe un usuario con ese correo.", 409);
+  if (!datos.contrasena) {
+    throw new ErrorApi(
+      "VALIDACION",
+      "La contraseña es obligatoria para crear un vendedor.",
+      400,
+      [{ campo: "contrasena", mensaje: "Escribe una contraseña segura." }],
+    );
+  }
 
-  const passwordHash = await cifrarContrasena(datos.contrasena ?? "Cambiar1234!");
+  const passwordHash = await cifrarContrasena(datos.contrasena);
 
   const vendedor = await db.usuario.create({
     data: {
       nombre: datos.nombre,
       email,
       passwordHash,
-      telefono: datos.telefono ?? null,
+      telefono: datos.telefono || null,
       rol: RolUsuario.VENDEDOR,
       sucursalId: datos.sucursalId,
     },
@@ -94,7 +102,7 @@ export async function actualizarVendedor(id, datos) {
 
   const data = {};
   if (datos.nombre !== undefined) data.nombre = datos.nombre;
-  if (datos.telefono !== undefined) data.telefono = datos.telefono;
+  if (datos.telefono !== undefined) data.telefono = datos.telefono || null;
   if (datos.sucursalId !== undefined) data.sucursalId = datos.sucursalId;
   if (datos.estado !== undefined) data.estado = datos.estado;
   if (datos.contrasena !== undefined) data.passwordHash = await cifrarContrasena(datos.contrasena);
@@ -109,8 +117,9 @@ export async function actualizarVendedor(id, datos) {
 }
 
 // Crea una invitación para que un vendedor se registre sin que el navegador
-// manipule su rol o sucursal.
-export async function crearInvitacion(datos, adminId) {
+// manipule su rol o sucursal. La vigencia es de exactamente 24 horas desde su
+// creación (timestamps en UTC).
+export async function crearInvitacion(datos, adminId, origen) {
   const email = normalizarEmail(datos.email);
   const token = generarToken();
   const expiraEn = new Date(Date.now() + DURACION_INVITACION_MS);
@@ -126,6 +135,15 @@ export async function crearInvitacion(datos, adminId) {
     },
   });
 
+  const base = String(origen || process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+  if (!base) {
+    throw new ErrorApi(
+      "ORIGEN_NO_DISPONIBLE",
+      "No se pudo determinar la dirección del sitio para el enlace de invitación.",
+      500,
+    );
+  }
+
   return {
     id: invitacion.id,
     email,
@@ -133,6 +151,7 @@ export async function crearInvitacion(datos, adminId) {
     sucursalId: invitacion.sucursalId,
     expiraEn,
     token,
+    enlace: `${base}/login?invitacion=${encodeURIComponent(token)}`,
   };
 }
 
@@ -142,6 +161,8 @@ export async function listarInvitaciones() {
     orderBy: { creadaEn: "desc" },
   });
 
+  const ahora = Date.now();
+
   return invitaciones.map((i) => ({
     id: i.id,
     email: i.email,
@@ -150,6 +171,7 @@ export async function listarInvitaciones() {
     sucursal: i.sucursal ? { id: i.sucursal.id, nombre: i.sucursal.nombre } : undefined,
     expiraEn: i.expiraEn,
     usadaEn: i.usadaEn,
+    expirada: !i.usadaEn && i.expiraEn.getTime() <= ahora,
     creadaEn: i.creadaEn,
   }));
 }
@@ -178,7 +200,7 @@ export async function consumirInvitacion(token, { nombre, contrasena, telefono }
       nombre,
       email,
       passwordHash,
-      telefono: telefono ?? null,
+      telefono: telefono || null,
       rol: invitacion.rol,
       sucursalId: invitacion.sucursalId,
     },

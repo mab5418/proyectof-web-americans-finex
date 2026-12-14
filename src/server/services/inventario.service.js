@@ -4,7 +4,6 @@ import { db } from "../db/prisma.js";
 import { ErrorApi } from "../api/errores.js";
 import {
   RolUsuario,
-  TipoMovimientoInventario,
   TipoNotificacion,
   PrioridadNotificacion,
 } from "../../lib/constantes.js";
@@ -81,33 +80,58 @@ export async function evaluarAlertaStock(tx, inventario) {
   }
 }
 
-// Ajusta el stock (valor absoluto) y el stock mínimo, con movimiento auditable.
-export async function ajustarStock(inventarioId, { stockActual, stockMinimo, motivo }, usuario) {
+// Disponibilidad por producto y sucursal para el flujo de reserva.
+export async function listarDisponibilidad() {
+  const filas = await db.inventario.findMany({
+    where: {
+      producto: { activo: true, eliminadoEn: null },
+      sucursal: { activo: true },
+    },
+    select: {
+      productoId: true,
+      sucursalId: true,
+      stockActual: true,
+      stockReservado: true,
+    },
+  });
+
+  const mapa = {};
+  for (const fila of filas) {
+    (mapa[fila.productoId] ??= []).push({
+      sucursalId: fila.sucursalId,
+      stockDisponible: Math.max(0, fila.stockActual - fila.stockReservado),
+    });
+  }
+
+  return mapa;
+}
+
+// Ajusta únicamente el stock mínimo del inventario. El stock actual y el
+// reservado solo cambian por movimientos (entradas, reservas y ventas), por lo
+// que no se editan manualmente desde aquí.
+export async function ajustarStockMinimo(inventarioId, { stockMinimo }, usuario) {
   return db.$transaction(async (tx) => {
     const inv = await tx.inventario.findUnique({ where: { id: inventarioId } });
     if (!inv) throw new ErrorApi("NO_ENCONTRADO", "El registro de inventario no existe.", 404);
 
-    const nuevoStock = stockActual;
-    const delta = nuevoStock - inv.stockActual;
-    const nuevoMinimo = stockMinimo !== undefined ? stockMinimo : inv.stockMinimo;
-
     const actualizado = await tx.inventario.update({
       where: { id: inventarioId },
-      data: { stockActual: nuevoStock, stockMinimo: nuevoMinimo },
+      data: { stockMinimo },
     });
 
-    await registrarMovimiento(tx, {
-      productoId: inv.productoId,
-      sucursalId: inv.sucursalId,
-      usuarioId: usuario.id,
-      tipo: delta > 0 ? TipoMovimientoInventario.ENTRADA : TipoMovimientoInventario.AJUSTE,
-      deltaStock: delta,
-      deltaReservado: 0,
-      stockAnterior: inv.stockActual,
-      stockPosterior: nuevoStock,
-      reservadoAnterior: inv.stockReservado,
-      reservadoPosterior: inv.stockReservado,
-      motivo: motivo ?? "Ajuste manual de stock",
+    await tx.actividadUsuario.create({
+      data: {
+        usuarioId: usuario.id,
+        sucursalId: inv.sucursalId,
+        accion: "INVENTARIO_MINIMO_ACTUALIZADO",
+        entidadTipo: "Inventario",
+        entidadId: inv.id,
+        detalle: {
+          productoId: inv.productoId,
+          stockMinimoAnterior: inv.stockMinimo,
+          stockMinimoNuevo: stockMinimo,
+        },
+      },
     });
 
     await evaluarAlertaStock(tx, actualizado);

@@ -21,7 +21,6 @@ function serializarItem(i) {
     productoNombre: i.productoNombre,
     sku: i.sku,
     cantidad: i.cantidad,
-    tipoPrecio: i.tipoPrecio,
     precioUnitario: Number(i.precioUnitario),
     subtotal: Number(i.subtotal),
   };
@@ -56,12 +55,7 @@ function calcularLineas(datos, productos) {
     const producto = porId.get(item.productoId);
     if (!producto) throw new ErrorApi("PRODUCTO_INVALIDO", "Uno de los productos no está disponible.", 400);
 
-    const { tipoPrecio, precioUnitario } = precioAplicable({
-      cantidad: item.cantidad,
-      precioMenor: producto.precioMenor,
-      precioMayor: producto.precioMayor,
-      cantidadMinimaMayor: producto.cantidadMinimaMayor,
-    });
+    const { tipoPrecio, precioUnitario } = precioAplicable(producto.precio);
 
     return {
       productoId: producto.id,
@@ -78,6 +72,14 @@ function calcularLineas(datos, productos) {
 // Venta directa de mostrador: descuenta stockActual en una transacción.
 export async function crearVentaMostrador(datos, usuario) {
   const venta = await db.$transaction(async (tx) => {
+    if (usuario.rol !== RolUsuario.ADMIN && !usuario.sucursalId) {
+      throw new ErrorApi(
+        "SIN_SUCURSAL",
+        "Tu usuario no tiene una sucursal asignada. Pide al administrador que la asigne.",
+        403,
+      );
+    }
+
     const sucursalId = usuario.rol === RolUsuario.ADMIN ? datos.sucursalId : usuario.sucursalId;
     const sucursal = await tx.sucursal.findFirst({ where: { id: sucursalId, activo: true } });
     if (!sucursal) throw new ErrorApi("SUCURSAL_INVALIDA", "La sucursal no existe o está inactiva.", 404);
@@ -97,8 +99,8 @@ export async function crearVentaMostrador(datos, usuario) {
         sucursalId: sucursal.id,
         vendedorId: usuario.id,
         origen: OrigenVenta.MOSTRADOR,
-        clienteNombre: datos.clienteNombre ?? null,
-        clienteTelefono: datos.clienteTelefono ?? null,
+        clienteNombre: datos.clienteNombre?.trim() || null,
+        clienteTelefono: datos.clienteTelefono?.trim() || null,
         metodoPago: datos.metodoPago,
         total: aTexto(total),
       },
@@ -127,7 +129,12 @@ export async function crearVentaMostrador(datos, usuario) {
       }
 
       const actualizado = await tx.inventario.updateMany({
-        where: { productoId: linea.productoId, sucursalId: sucursal.id, stockActual: { gte: linea.cantidad } },
+        where: {
+          productoId: linea.productoId,
+          sucursalId: sucursal.id,
+          stockReservado: inv.stockReservado,
+          stockActual: { gte: inv.stockReservado + linea.cantidad },
+        },
         data: { stockActual: { decrement: linea.cantidad } },
       });
 

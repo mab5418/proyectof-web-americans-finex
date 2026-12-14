@@ -59,13 +59,16 @@ export const NOMBRE_COOKIE_SESION = "af_sesion";
 export const DURACION_SESION_SEG = 60 * 60 * 24 * 7; // 7 días
 export const DURACION_SESION_MS = DURACION_SESION_SEG * 1000;
 
-// Invitaciones.
-export const DURACION_INVITACION_MS = 1000 * 60 * 60 * 24 * 3; // 3 días
+// Invitaciones: vigencia exacta de 24 horas (se comparan timestamps en UTC).
+export const DURACION_INVITACION_MS = 1000 * 60 * 60 * 24; // 24 horas
 
 // Moneda y negocio.
 export const MONEDA = "BOB";
 export const WHATSAPP_NUMERO = "59163060056";
 export const WHATSAPP_ENLACE_BASE = `https://wa.me/${WHATSAPP_NUMERO}`;
+
+// Unidades exactas permitidas en un producto.
+export const UNIDADES_PRODUCTO = Object.freeze(["Pza", "rollo", "caja", "docena", "unidad"]);
 
 // Transiciones válidas del estado de una reserva.
 export const TRANSICIONES_RESERVA = Object.freeze({

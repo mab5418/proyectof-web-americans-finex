@@ -2,17 +2,23 @@
 
 import { z } from "zod";
 import { EstadoReserva } from "../../lib/constantes.js";
+import {
+  campoEntero,
+  campoNombre,
+  campoNotas,
+  campoTelefono,
+} from "./comunes.js";
 
 export const esquemaCrearReserva = z.object({
-  sucursalId: z.string().uuid("Sucursal inválida."),
-  clienteNombre: z.string().min(2, "El nombre del cliente es obligatorio.").max(120),
-  clienteTelefono: z.string().min(6, "El teléfono es obligatorio.").max(30),
-  notas: z.string().max(1000).optional().nullable(),
+  sucursalId: z.string().uuid("Selecciona una sucursal válida."),
+  clienteNombre: campoNombre(),
+  clienteTelefono: campoTelefono(),
+  notas: campoNotas(),
   items: z
     .array(
       z.object({
         productoId: z.string().uuid("Producto inválido."),
-        cantidad: z.coerce.number().int().positive("La cantidad debe ser mayor que cero."),
+        cantidad: campoEntero({ minimo: 1, mensaje: "La cantidad debe ser un número entero." }),
       }),
     )
     .min(1, "La reserva debe incluir al menos un artículo."),

@@ -53,7 +53,7 @@ export function PasoCarrito({ onContinuar }) {
               </Link>
               <p className="text-xs text-acero/55">
                 Bs {aTexto(item.precioUnitario)} c/u
-                {item.tipoPrecio === "MAYOR" ? " · precio mayorista" : ""}
+                {item.stockMaximo ? ` · hasta ${item.stockMaximo} disponibles` : ""}
               </p>
 
               <div className="mt-auto flex items-center justify-between gap-3 pt-2">
@@ -67,14 +67,22 @@ export function PasoCarrito({ onContinuar }) {
                   >
                     −
                   </button>
-                  <span aria-live="polite" className="w-8 text-center text-sm text-acero">
-                    {item.cantidad}
-                  </span>
+                  <input
+                    type="number"
+                    min="1"
+                    max={item.stockMaximo ?? 999}
+                    inputMode="numeric"
+                    value={item.cantidad}
+                    onChange={(evento) => cambiarCantidad(item.productoId, evento.target.value)}
+                    aria-label={`Cantidad de ${item.nombre}`}
+                    className="h-full w-12 border-x border-acero/10 bg-transparent text-center text-sm text-acero outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
                   <button
                     type="button"
                     onClick={() => cambiarCantidad(item.productoId, item.cantidad + 1)}
+                    disabled={item.stockMaximo ? item.cantidad >= item.stockMaximo : false}
                     aria-label={`Añadir una unidad de ${item.nombre}`}
-                    className="grid h-full w-9 place-items-center rounded-r-full text-acero transition-colors hover:bg-arena/60"
+                    className="grid h-full w-9 place-items-center rounded-r-full text-acero transition-colors hover:bg-arena/60 disabled:opacity-30"
                   >
                     +
                   </button>
